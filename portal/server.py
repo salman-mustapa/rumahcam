@@ -1392,11 +1392,38 @@ class PortalHandler(BaseHTTPRequestHandler):
             self._send_bytes(index_file.read_bytes(), "text/html; charset=utf-8", cache_control="no-cache")
             return
 
-        if raw_path == "/favicon.ico":
-            self.send_response(204)
-            self._send_common_headers()
-            self.send_header("Content-Length", "0")
-            self.end_headers()
+        if raw_path in ("/favicon.ico", "/icon.svg"):
+            svg = (
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">'
+                '<rect width="128" height="128" rx="28" fill="#0f172a"/>'
+                '<rect x="10" y="10" width="108" height="108" rx="22" fill="none" stroke="#10b981" stroke-width="5"/>'
+                '<path d="M46 34h36l8 12h14a8 8 0 0 1 8 8v38a8 8 0 0 1-8 8H24a8 8 0 0 1-8-8V54a8 8 0 0 1 8-8h14z" fill="#1e293b" stroke="#38bdf8" stroke-width="5" stroke-linejoin="round"/>'
+                '<circle cx="64" cy="70" r="18" fill="#0b0f14" stroke="#38bdf8" stroke-width="5"/>'
+                '<circle cx="64" cy="70" r="7" fill="#10b981"/>'
+                '<circle cx="96" cy="56" r="5" fill="#10b981"/>'
+                '</svg>'
+            ).encode("utf-8")
+            self._send_bytes(svg, "image/svg+xml", cache_control="public, max-age=86400")
+            return
+
+        if raw_path == "/manifest.json":
+            manifest = {
+                "name": "RumahCam — Multi-Camera CCTV VMS",
+                "short_name": "RumahCam",
+                "start_url": "/",
+                "display": "standalone",
+                "background_color": "#0a0e13",
+                "theme_color": "#0a0e13",
+                "icons": [
+                    {
+                        "src": "/icon.svg",
+                        "sizes": "any",
+                        "type": "image/svg+xml",
+                        "purpose": "any maskable",
+                    }
+                ],
+            }
+            self._send_bytes(json.dumps(manifest).encode("utf-8"), "application/manifest+json; charset=utf-8", cache_control="public, max-age=3600")
             return
 
         if raw_path == "/healthz":
