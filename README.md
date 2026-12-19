@@ -1,30 +1,39 @@
 # RumahCam — Multi-Camera Realtime CCTV VMS & 24/7 Local Recorder
 
-**RumahCam** adalah aplikasi web **NVR / VMS (Video Management System)** mandiri dan ringan berbasis Docker untuk memantau banyak kamera CCTV (1 hingga 64 layar sekaligus) secara **realtime (< 1 detik)**, merekam otomatis **24/7** ke server lokal, dan menonton ulang rekaman dari Wi-Fi rumah (LAN) maupun jarak jauh via **Tailscale** — tanpa langganan cloud berbayar.
+**RumahCam** adalah aplikasi web **NVR / VMS (Video Management System)** self-hosted dan sangat ringan berbasis Docker untuk memantau **1 hingga 64 kamera CCTV sekaligus** secara **realtime (< 0,5–1 detik)**, merekam otomatis **24/7** ke server lokal, dan menonton ulang rekaman dari Wi-Fi rumah (LAN) maupun jarak jauh via **Tailscale** — tanpa langganan cloud dan tanpa membuka port ke internet publik.
 
 ---
 
-## Fitur Utama
+## Fitur Lengkap
 
-- **Multi-Kamera (1 hingga 64 Tampilan):**
-  - Mendukung tata letak dinding CCTV: **1 · 4 (2×2) · 8 · 16 (4×4) · 36 (6×6) · 64 (8×8)** lengkap dengan paginasi.
-  - **Klik 2× (Double-Click / Double-Tap)** pada layar kamera mana pun untuk langsung masuk ke **Single View** khusus kamera tersebut lengkap dengan nama kamera, kontrol, dan arsip rekamannya.
-  - Mendukung **Kamera Wi-Fi V380 (port 8800, termasuk firmware `deviceVersion=31` / `comm=20`)** sekaligus **Kamera IP Standar RTSP / ONVIF (port 554)** (Tapo, Ezviz, Hikvision, Dahua, Bardi, dll).
+- **Multi-Kamera Wall (1 hingga 64 Layar):**
+  - Tata letak dinding CCTV: **1 · 4 (2×2) · 8 · 16 (4×4) · 36 (6×6) · 64 (8×8)** dengan paginasi.
+  - **Klik 2× (Double-Click / Double-Tap)** pada kotak kamera mana pun untuk langsung masuk ke **Single View** khusus kamera tersebut lengkap dengan nama kamera, kontrol, dan arsip rekamannya.
+  - Mendukung **Kamera Wi-Fi V380 (port 8800, termasuk firmware `deviceVersion=31` / `comm=20`)** sekaligus **Kamera IP Standar RTSP / ONVIF (port 554)** (Tapo, Ezviz, Hikvision, Dahua, Reolink, Bardi ONVIF, dll).
+- **Siaran Langsung Realtime Tanpa Delay (Hot Keyframe Cache):**
+  - Engine **go2rtc** selalu menjaga *keyframe* tetap hangat di RAM 24/7 (FFmpeg recorder ikut menarik stream dari `go2rtc` sehingga hanya 1 koneksi ke kamera & buka live di browser langsung tampil dalam **< 0,3–0,8 detik**).
+  - Fallback otomatis 3 lapis: **WebRTC (< 0,5 detik) → MSE WebSocket (< 1 detik) → Low-Latency HLS**.
+  - Video **tanpa re-encode (`-c:v copy`)** sehingga sangat ringan di server RAM 4–8 GB, dengan audio **Opus / AAC** mulus di Android Chrome, iOS Safari, dan desktop.
+- **Zoom Digital & Pan Halus (`1.0×` – `6.0×`):**
+  - Perbesar objek hingga **6×** untuk melihat detail wajah, plat nomor, atau sudut ruangan — mendukung tombol **`−` / `1.0×` / `+`**, *mouse wheel*, *click-and-drag pan*, serta **cubit layar (*pinch-to-zoom*) & geser jari** di HP (berfungsi di Live, Playback, dan Fullscreen).
+- **Layar Penuh (Fullscreen) + Tombol FAB Semua Kontrol:**
+  - Di tampilan normal, layar video 100% bersih tanpa tombol menutupi gambar (seluruh kontrol ada di bawah video).
+  - Begitu masuk mode **Penuh + Kontrol (Fullscreen)**, tombol **FAB `Kontrol`** otomatis muncul di pojok kanan bawah dan membuka panel *glass* berisi **semua fitur lengkap**: PTZ D-Pad (**↑ ↓ ← → Stop**), **Zoom**, **Suara**, **Bicara (Mic 2-Arah)**, **Lampu (Nyala/Auto/Mati)**, **Tampilan (Auto/Warna/Malam/Balik)**, **Sirene 10d**, **Ambil Foto**, dan **Keluar Penuh**.
+- **Suara 2-Arah (*Two-Way Audio*) & Sirene:**
+  - **Dengar suara dari kamera (1-arah):** Aktif di semua kamera (V380 & RTSP/ONVIF) baik live maupun rekaman.
+  - **Bicara 2-arah (Web ↔ Speaker Kamera):** Didukung untuk kamera **RTSP / ONVIF yang punya backchannel audio** lewat tombol **Bicara** (WebRTC microphone via `go2rtc`, membutuhkan akses **HTTPS** seperti `tailscale serve`).
+  - **Alarm Sirene 10 detik:** Didukung langsung untuk kamera V380 lewat tombol **Sirene 10d**.
+- **Ganti Password Perangkat Kamera Langsung dari Web (ONVIF):**
+  - Untuk kamera IP standar (**RTSP / ONVIF**), tersedia panel **Ganti Password Perangkat (ONVIF)** di menu **Edit Kamera** yang mengirim perintah standar ONVIF `tds:SetUser` (WS-Security `PasswordDigest`) langsung ke kamera lalu otomatis memperbarui URL RTSP yang tersimpan.
 - **Auto-Discovery Kamera Baru di LAN:**
-  - Otomatis memindai jaringan rumah setiap 2 menit (plus tombol **Scan Kamera** manual) untuk mendeteksi kamera baru di port `8800` / `554` dan langsung memunculkannya di portal untuk dihubungkan dengan 1 klik.
-- **Siaran Langsung Realtime (< 1 Detik) + Suara:**
-  - Didukung **go2rtc** dengan urutan fallback otomatis: **WebRTC (< 0,5 detik) → MSE WebSocket (~1 detik) → Low-Latency HLS**.
-  - Video **tanpa re-encode (`-c:v copy`)** sehingga sangat ringan di CPU/RAM server kecil, dengan audio **Opus / AAC** yang lancar di Android Chrome, iOS Safari, dan desktop.
-- **Mode Layar Penuh + Tombol FAB Kontrol PTZ:**
-  - Saat masuk mode **Penuh + PTZ**, sebuah **Floating Action Button (FAB)** responsif tetap mengambang di pojok kanan bawah video — ketuk untuk menggeser arah kamera (**Atas / Bawah / Kiri / Kanan / Stop**), nyalakan **Lampu**, atau bunyikan **Sirene 10 detik** langsung di atas layar penuh!
-- **Rekam Otomatis 24/7 + Playback Instan (`+faststart`):**
-  - Merekam potongan MP4 per 15 menit (tahan mati lampu berkat fragmented MP4 saat merekam), lalu otomatis di-remux **`+faststart`** (< 1 detik tanpa re-encode) segera setelah klip selesai agar pemutaran dan geser durasi (*scrubbing*) langsung jalan instan bahkan lewat Tailscale.
-  - Retensi otomatis berdasarkan hari (**7 hari**) dan kapasitas maksimum (**50 GB**).
-  - Tampilan keluarga bersifat **read-only** (bisa tonton live, dengar suara, putar & unduh rekaman, tanpa tombol hapus).
-- **Notifikasi Telegram (Teks Saja, Tanpa Kirim Video):**
-  - Mengirim ringkasan rapi ke Telegram setiap kali rekaman baru tersimpan atau kamera baru terdeteksi di LAN, bisa diaktifkan/matikan & dites langsung dari menu **Pengaturan**.
-- **PIN Admin Opsional:**
-  - Kunci menu **Pengaturan** dan **Tambah/Edit/Hapus Kamera** dengan PIN Admin langsung dari web; anggota keluarga tetap bebas memantau semua kamera & arsip tanpa perlu login.
+  - Otomatis memindai jaringan rumah setiap 2 menit (plus tombol **Scan Kamera**) untuk mendeteksi kamera baru di port `8800` / `554` dan langsung menampilkannya agar siap dihubungkan dalam 1 klik.
+- **Rekam 24/7 + Playback Instan (`+faststart`) + Retensi Otomatis:**
+  - Merekam potongan MP4 per 15 menit secara *crash-safe* (aman meski listrik padam), lalu otomatis di-remux **`+faststart`** (< 1 detik, tanpa re-encode) segera setelah klip selesai sehingga pemutaran & geser durasi langsung instan bahkan melalui Tailscale.
+  - Retensi otomatis berdasarkan hari (**7 hari**) dan kapasitas maksimum (**50 GB**). Tampilan keluarga bersifat **read-only** (tanpa tombol hapus).
+- **Notifikasi Telegram Otomatis (Teks Saja, Tanpa Kirim Video):**
+  - Otomatis mengirim ringkasan teks rapi ke Telegram setiap kali rekaman baru selesai tersimpan atau kamera baru terdeteksi di jaringan. Bisa di-ON/OFF dan dites langsung di menu **Pengaturan**.
+- **PIN Admin Pengaturan Web (Opsional):**
+  - Kunci menu **Pengaturan** serta **Tambah/Edit/Hapus Kamera** dengan PIN Admin dari web, sementara keluarga tetap bebas menonton semua kamera & rekaman tanpa PIN.
 
 ---
 
@@ -32,11 +41,10 @@
 
 ```mermaid
 flowchart LR
-    Cam1["Kamera Wi-Fi V380 (:8800)"] --> Bridge["cctv-v380-decoder\n(Multi-Worker RTSP/API)"]
-    Cam2["Kamera IP RTSP (:554)"] --> Go2RTC
-    Cam2 --> Portal
-    Bridge -->|"RTSP Internal"| Go2RTC["cctv-go2rtc\n(WebRTC / MSE < 1s)"]
-    Bridge -->|"RTSP Internal"| Portal["cctv-portal\n(Web UI + FFmpeg 24/7\n+ Faststart + Discovery)"]
+    CamV380["Kamera Wi-Fi V380 (:8800)"] --> Bridge["cctv-v380-decoder\n(Multi-Worker RTSP/API)"]
+    CamRTSP["Kamera IP RTSP/ONVIF (:554)"] --> Go2RTC
+    Bridge -->|"1x RTSP Internal"| Go2RTC["cctv-go2rtc\n(Hot Cache + WebRTC/MSE\n+ 2-Way Audio)"]
+    Go2RTC -->|"Hot RTSP (:8556)"| Portal["cctv-portal\n(Web VMS + FFmpeg 24/7\n+ Faststart + ONVIF + Discovery)"]
     Go2RTC -->|"WebRTC :8555 / WS :1984"| Browser["HP / Laptop\n(LAN & Tailscale)"]
     Portal -->|"Web UI & MP4 :8090"| Browser
     Portal -->|"MP4 15m + Auto Cleanup"| Disk[("./recordings/<cam_id>/YYYY-MM-DD/")]
@@ -45,11 +53,11 @@ flowchart LR
 
 ---
 
-## Cara Instalasi Cepat
+## Cara Instalasi & Konfigurasi
 
 ### Prasyarat
-- Linux Server / Mini PC / Raspberry Pi dengan **Docker** dan **Docker Compose v2** terpasang.
-- Kamera CCTV berada di jaringan LAN yang sama dengan server.
+- Linux Server / Mini PC / Raspberry Pi dengan **Docker** dan **Docker Compose v2**.
+- Kamera CCTV terhubung ke jaringan LAN yang sama dengan server.
 
 ### 1. Clone Repository & Siapkan `.env`
 ```bash
@@ -60,12 +68,21 @@ chmod 600 .env
 nano .env
 ```
 
-Minimal isi bagian berikut di `.env`:
+Isi variabel utama di `.env`:
 ```env
-LAN_IP=192.168.1.10           # IP lokal server ini di Wi-Fi/LAN rumah
-LAN_SUBNET=192.168.1.0/24     # Subnet LAN untuk auto-discovery kamera
-TAILSCALE_IP=                 # Opsional: IP Tailscale server (contoh: 100.x.x.x)
+# IP server di LAN & Tailscale (opsional untuk remote luar rumah)
+LAN_IP=192.168.1.10
+LAN_SUBNET=192.168.1.0/24
+TAILSCALE_IP=
 PORTAL_PORT=8090
+GO2RTC_API_PORT=1984
+GO2RTC_WEBRTC_PORT=8555
+
+# Retensi otomatis (hapus klip lama saat melewati batas hari atau GB)
+CCTV_SEGMENT_SECONDS=900
+CCTV_RETENTION_DAYS=7
+CCTV_MAX_GB=50
+TZ=Asia/Makassar
 
 # Opsional: Notifikasi Telegram (teks saja)
 TELEGRAM_BOT_TOKEN=
@@ -78,54 +95,79 @@ docker compose build v380-decoder
 docker compose build cctv-portal
 docker compose up -d
 ```
-*(Disarankan build satu per satu pada server dengan RAM terbatas 4–8 GB.)*
+*(Build satu per satu disarankan pada server dengan RAM 4–8 GB.)*
 
-### 3. Buka Portal RumahCam & Hubungkan Kamera
-- **Dari Wi-Fi Rumah (Keluarga):** `http://<LAN_IP>:8090`
-- **Dari Luar Rumah (Remote via Tailscale):** `http://<TAILSCALE_IP>:8090`
+### 3. Buka Portal & Tambahkan Kamera
+- **Dari Wi-Fi Rumah (LAN):** `http://<LAN_IP>:8090`
+- **Dari Luar Rumah (Tailscale):** `http://<TAILSCALE_IP>:8090`
 
-Klik **Scan Kamera** (atau **+ Tambah**) di bagian atas, lalu masukkan:
-- **Kamera Wi-Fi V380:** IP kamera, ID Perangkat (angka), Username (pada firmware `v31` umumnya sama dengan ID Perangkat; firmware lama `admin`), dan Password Perangkat Kamera.
-- **Kamera IP RTSP:** URL stream `rtsp://user:password@ip:554/stream1`.
+Klik **Scan Kamera** atau **+ Tambah**:
+- **Kamera Wi-Fi V380:** Masukkan IP kamera, ID Perangkat (angka), Username (firmware `v31` umumnya sama dengan ID Perangkat; firmware lama `admin`), dan Password Perangkat Kamera.
+- **Kamera IP RTSP/ONVIF:** Masukkan URL `rtsp://user:password@ip:554/stream1`.
 
-### Opsional: Deteksi ID Perangkat & MAC Kamera V380 di Host
-Jika Anda ingin mencari ID Perangkat & MAC semua kamera V380 di LAN secara otomatis:
+### 4. Opsional: Aktifkan HTTPS (untuk Suara 2-Arah / Mikrofon Browser)
+Browser modern mewajibkan **HTTPS** agar tombol **Bicara (Mic 2-Arah)** dapat mengakses mikrofon HP/laptop. Jika memakai Tailscale, cukup aktifkan HTTPS otomatis lewat:
+```bash
+tailscale serve --bg 8090
+```
+
+### 5. Opsional: Deteksi ID Perangkat & MAC Kamera V380 di Host
 ```bash
 python3 discover.py
 ```
-Hasilnya otomatis terbaca oleh tombol **Scan Kamera** di Web UI.
+File hasil (`./config/discovered_udp.json`) otomatis digabung saat menekan tombol **Scan Kamera** di Web UI.
 
 ---
 
 ## Rekomendasi Jaringan (MikroTik / Router Rumah)
-1. **Static DHCP Lease:** Kunci IP lokal kamera dan IP server di DHCP Server router/MikroTik agar alamat IP tidak berubah setelah mati lampu.
-2. **Akses Luar Rumah Aman:** Gunakan **Tailscale** di server dan HP Anda — **jangan** melakukan port-forwarding port `8090` / `1984` langsung ke internet publik.
+1. **Static DHCP Lease:** Kunci IP lokal setiap kamera dan IP server di router/MikroTik agar alamat IP tidak berubah setelah mati lampu.
+2. **Jangan Port-Forward Publik:** Gunakan **Tailscale** untuk akses luar rumah yang terenkripsi end-to-end.
 
 ---
 
-## FAQ Teknis (Jujur & Transparan)
+## Ringkasan REST API (Untuk Pengembang)
 
-1. **Apakah mendukung suara 2-arah (*talkback* / bicara balik ke speaker kamera)?**
-   - **Audio 1-arah (mendengar suara dari kamera ke HP/laptop):** ✅ Didukung penuh di live & rekaman.
-   - **Alarm Sirene (mengeluarkan bunyi sirene di speaker kamera V380):** ✅ Didukung langsung dari tombol **Sirene 10d** di Single View & FAB Fullscreen.
-   - **Bicara balik (*two-way talkback*) untuk kamera V380:** ⚠️ Belum didukung oleh protokol open-source decoder V380 saat ini karena *backchannel* audio terenkripsi masih proprietary.
-2. **Apakah bisa ganti password perangkat fisik kamera V380 dari web jika lupa?**
-   - **PIN Admin Web & Kredensial Tersimpan di RumahCam:** ✅ Bisa diganti kapan saja langsung dari menu **Pengaturan** & **Edit Kamera** di web.
-   - **Password di chip firmware kamera V380:** Hardware kamera tidak mengizinkan reset password lewat jaringan tanpa password lama. Untuk mengganti password di sisi firmware kamera V380 tetap dilakukan di aplikasi V380 Pro (atau tekan tombol fisik Reset jika lupa), lalu perbarui di menu **Edit Kamera** RumahCam.
-3. **Berapa banyak kamera yang bisa direkam 24/7 bersamaan?**
-   - Tampilan web mendukung hingga **64 layar (8×8)**. Kapasitas perekaman 24/7 aktual bergantung pada RAM & bandwidth Wi-Fi server Anda (estimasi ~80–120 MB RAM dan ~0,7 Mbps per kamera HD 720p).
+| Method & Endpoint | Fungsi |
+|---|---|
+| `GET /api/status` | Status semua kamera, hasil auto-discovery, kapasitas disk, & info URL |
+| `GET /api/cameras` | Daftar kamera terdaftar (password tidak pernah dikembalikan) |
+| `POST /api/cameras` | Tambah kamera baru (`v380` atau `rtsp`) |
+| `PUT /api/cameras/<id>` | Perbarui nama, IP, kredensial, status aktif, atau rekam 24/7 |
+| `DELETE /api/cameras/<id>` | Hapus kamera dari daftar (file rekaman di disk tetap aman) |
+| `POST /api/cameras/<id>/onvif/password` | Ganti password perangkat fisik kamera IP standar via ONVIF `SetUser` |
+| `POST /api/cameras/<id>/(ptz\|light\|image\|siren)/<action>` | Kontrol PTZ, lampu, mode gambar, & sirene kamera |
+| `POST /api/discover` | Pindai cepat jaringan LAN untuk kamera baru (`:8800` & `:554`) |
+| `GET /api/recordings?camera_id=<id>` | Daftar rekaman per tanggal (terbaru dulu) |
+| `GET /api/recordings/play/<id>/<date>/<file>` | Pemutaran MP4 dengan dukungan penuh HTTP Range `206` |
+| `GET /api/recordings/download/<id>/<date>/<file>` | Unduh file MP4 |
+| `POST /api/telegram/test` | Kirim notifikasi tes ke Telegram |
 
 ---
 
-## Pengujian & Verifikasi
-Jalankan unit test backend (validasi multi-kamera, migrasi config, path traversal, HTTP Range `206`, dan retensi penyimpanan):
+## FAQ Teknis
+
+1. **Apakah suara 2-arah (bicara dari web ke kamera & dengar dari kamera) bisa jalan?**
+   - **Kamera IP RTSP / ONVIF (dengan backchannel audio):** ✅ **Bisa!** Gunakan tombol **Bicara** melalui koneksi HTTPS (`tailscale serve` / Nginx HTTPS).
+   - **Kamera Wi-Fi V380:** Audio **1-arah (dengar suara dari kamera)** + **Sirene 10d** berjalan penuh; kirim suara mikrofon balik (*talkback*) belum didukung oleh protokol open-source decoder V380 saat ini.
+2. **Apakah password kamera fisik bisa diganti langsung dari web?**
+   - **Kamera IP RTSP / ONVIF:** ✅ **Bisa** lewat panel **Ganti Password Perangkat (ONVIF)** di menu **Edit Kamera** (selama password lama masih tersimpan).
+   - **Kamera Wi-Fi V380:** Belum tersedia di protokol open-source decoder (tetap lewat aplikasi V380 Pro, lalu perbarui di **Edit Kamera** RumahCam).
+   - **PIN Admin Web RumahCam:** ✅ Bisa dibuat/diubah kapan saja dari menu **Pengaturan**.
+3. **Berapa kamera yang sanggup direkam 24/7 secara bersamaan?**
+   - UI mendukung dinding hingga **64 kamera (8×8)**. Jumlah kamera aktif 24/7 tergantung RAM & bandwidth jaringan server Anda (estimasi ~80–120 MB RAM & ~0,7 Mbps per kamera HD 720p).
+
+---
+
+## Pengujian Unit
 ```bash
 python3 test_portal.py
 ```
 
 ---
 
-## Kredit & Lisensi
+## Kontribusi & Kredit
+Pull request, issue, dan pengembangan fitur baru (misalnya dukungan *backchannel* V380, deteksi gerak AI, atau profil kamera tambahan) sangat terbuka!
+
 - Dibangun oleh **Salman Mustapa** (`salman-mustapa`).
-- Menggunakan [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) untuk engine WebRTC/MSE realtime.
+- Menggunakan [AlexxIT/go2rtc](https://github.com/AlexxIT/go2rtc) untuk engine realtime WebRTC/MSE & backchannel audio.
 - Bridge dekoder protokol V380 dibangun saat Docker build dari [PyanSofyan/V380Decoder](https://github.com/PyanSofyan/V380Decoder) dengan patch kompatibilitas firmware `deviceVersion=31` (`patches/v31-stream.patch`).

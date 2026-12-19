@@ -8,12 +8,15 @@ auto +faststart remux, automatic storage retention, and Telegram text alerts.
 
 from __future__ import annotations
 
+import base64
 import concurrent.futures
+import hashlib
 import hmac
 import ipaddress
 import json
 import os
 import re
+import secrets
 import signal
 import socket
 import subprocess
@@ -22,7 +25,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+from xml.sax.saxutils import escape as xml_escape
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -233,6 +237,122 @@ def get_camera_rtsp_source(store: dict[str, Any], cam: dict[str, Any]) -> str:
     return f"rtsp://{DECODER_HOST}:{rtsp_port}/live"
 
 
+def build_onvif_wsse_header(username: str, password: str) -> str:
+    """Build standard ONVIF WS-Security UsernameToken PasswordDigest XML header."""
+    nonce_bytes = secrets.token_bytes(16)
+    created = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    digest_raw = hashlib.sha1(nonce_bytes + created.encode("utf-8") + password.encode("utf-8")).digest()
+    digest_b64 = base64.b64encode(digest_raw).decode("ascii")
+    nonce_b64 = base64.b64encode(nonce_bytes).decode("ascii")
+    return (
+        "<s:Header>"
+        '<Security s:mustUnderstand="1" xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd">'
+        "<UsernameToken>"
+        f"<Username>{xml_escape(username)}</Username>"
+        '<Password Type="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest">'
+        f"{digest_b64}</Password>"
+        '<Nonce EncodingType="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary">'
+        f"{nonce_b64}</Nonce>"
+        '<Created xmlns="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd">'
+        f"{created}</Created>"
+        "</UsernameToken>"
+        "</Security>"
+        "</s:Header>"
+    )
+
+
+def build_onvif_set_user_soap(
+    auth_user: str,
+    auth_pass: str,
+    target_user: str,
+    new_password: str,
+) -> str:
+    header = build_onvif_wsse_header(auth_user, auth_pass)
+    return (
+        '<?xml version="1.0" encoding="utf-8"?>'
+        '<s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope" '
+        'xmlns:tds="http://www.onvif.org/ver10/device/wsdl" '
+        'xmlns:tt="http://www.onvif.org/ver10/schema">'
+        f"{header}"
+        "<s:Body>"
+        "<tds:SetUser><tds:User>"
+        f"<tt:Username>{xml_escape(target_user)}</tt:Username>"
+        f"<tt:Password>{xml_escape(new_password)}</tt:Password>"
+        "<tt:UserLevel>Administrator</tt:UserLevel>"
+        "</tds:User></tds:SetUser>"
+        "</s:Body>"
+        "</s:Envelope>"
+    )
+
+
+def change_onvif_camera_password(
+    cam_id: str,
+    onvif_port: int,
+    target_user: str,
+    new_password: str,
+    config_dir: Path = CONFIG_DIR,
+) -> Tuple[bool, str]:
+    """Send ONVIF tds:SetUser to an RTSP/ONVIF IP camera and update stored credentials on success."""
+    if not CAM_ID_RE.fullmatch(cam_id):
+        return False, "ID kamera tidak valid."
+    if not (1 <= onvif_port <= 65535):
+        return False, "Port ONVIF harus angka 1–65535 (umumnya 80, 8000, 8899, atau 2020)."
+    target_user = sanitize_single_line(target_user.strip(), 64)
+    new_password = sanitize_single_line(new_password, 128)
+    if not target_user or len(new_password) < 4:
+        return False, "Username wajib diisi dan password baru minimal 4 karakter."
+
+    store = load_store(config_dir)
+    cam = next((c for c in store.get("cameras", []) if c["id"] == cam_id), None)
+    if not cam:
+        return False, "Kamera tidak ditemukan."
+    if cam.get("type") != "rtsp":
+        return False, "Ganti password ONVIF hanya berlaku untuk kamera IP standar (RTSP/ONVIF), bukan kamera V380."
+
+    ip_str = cam.get("ip", "").strip()
+    try:
+        ipaddress.IPv4Address(ip_str)
+    except ValueError:
+        return False, "IP kamera tidak valid untuk koneksi ONVIF."
+
+    auth_user = cam.get("username") or target_user
+    auth_pass = cam.get("password") or ""
+    soap_body = build_onvif_set_user_soap(auth_user, auth_pass, target_user, new_password).encode("utf-8")
+    url = f"http://{ip_str}:{onvif_port}/onvif/device_service"
+    req = urllib.request.Request(
+        url,
+        data=soap_body,
+        method="POST",
+        headers={
+            "Content-Type": 'application/soap+xml; charset=utf-8; action="http://www.onvif.org/ver10/device/wsdl/SetUser"',
+        },
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=6.0) as resp:
+            resp_text = resp.read().decode("utf-8", errors="replace")
+            if resp.status != 200 or "Fault" in resp_text:
+                return False, "Kamera menolak perintah ONVIF SetUser (periksa port ONVIF / password lama)."
+    except urllib.error.HTTPError as err:
+        return False, f"Kamera ONVIF menolak permintaan (HTTP {err.code}). Pastikan ONVIF aktif & port benar."
+    except Exception as exc:
+        return False, f"Gagal menghubungi layanan ONVIF di {ip_str}:{onvif_port}: {exc}"
+
+    # Update saved RTSP URL with the new password
+    parsed = urlparse(cam.get("rtsp_url", ""))
+    if parsed.scheme in ("rtsp", "rtsps") and parsed.hostname:
+        u_enc = urllib.parse.quote(target_user, safe="")
+        p_enc = urllib.parse.quote(new_password, safe="")
+        host_part = f"{parsed.hostname}:{parsed.port}" if parsed.port else parsed.hostname
+        new_rtsp = f"{parsed.scheme}://{u_enc}:{p_enc}@{host_part}{parsed.path}"
+        if parsed.query:
+            new_rtsp += f"?{parsed.query}"
+        ok, msg, _ = update_camera(cam_id, {"rtsp_url": new_rtsp}, config_dir=config_dir)
+        if ok:
+            return True, "Password perangkat kamera ONVIF & URL RTSP berhasil diperbarui!"
+        return False, msg
+    return True, "Password perangkat kamera ONVIF berhasil diperbarui!"
+
+
 def validate_camera_payload(
     payload: dict[str, Any],
     existing: Optional[dict[str, Any]] = None,
@@ -441,6 +561,7 @@ def sync_go2rtc_streams(store: Optional[dict[str, Any]] = None) -> None:
         src_url = get_camera_rtsp_source(st, cam)
         if not src_url:
             continue
+        # For RTSP/ONVIF cameras, keep native backchannel support for two-way audio
         srcs = [src_url, f"ffmpeg:{cid}#audio=opus", f"ffmpeg:{cid}#audio=aac"]
         qs = urllib.parse.urlencode([("name", cid)] + [("src", s) for s in srcs])
         req = urllib.request.Request(f"{GO2RTC_INTERNAL_URL}/api/streams?{qs}", method="PUT", data=b"")
@@ -976,8 +1097,14 @@ def _camera_recorder_worker(cam_id: str, rtsp_url: str, record_24x7: bool, stop_
             continue
 
         clear_dir_files(cam_hls)
-        cmd = build_ffmpeg_command(cam_id, rtsp_url, record_24x7)
-        log(f"[{cam_id}] Starting FFmpeg HLS + 24/7 recorder (record={record_24x7})...")
+        # Prefer pulling via go2rtc RTSP (:8556) so go2rtc keeps the keyframe cache HOT 24/7
+        # (instant <0.3s WebRTC/MSE startup in browser & single RTSP consumer on v380-decoder!)
+        ffmpeg_input = rtsp_url
+        if tcp_probe("go2rtc", 8556, timeout=0.8):
+            sync_go2rtc_streams()
+            ffmpeg_input = f"rtsp://go2rtc:8556/{cam_id}"
+        cmd = build_ffmpeg_command(cam_id, ffmpeg_input, record_24x7)
+        log(f"[{cam_id}] Starting FFmpeg HLS + 24/7 recorder (src={'go2rtc-hot' if ffmpeg_input.startswith('rtsp://go2rtc') else 'direct'}, record={record_24x7})...")
         proc: Optional[subprocess.Popen[str]] = None
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
@@ -1449,6 +1576,32 @@ class PortalHandler(BaseHTTPRequestHandler):
             )
             ok, info = send_telegram_message(text)
             self._send_json({"ok": ok, "message": info}, 200 if ok else 503)
+            return
+
+        # ONVIF Device Password Change (for RTSP/ONVIF IP cameras): /api/cameras/<id>/onvif/password
+        m_onvif_pw = re.fullmatch(r"/api/cameras/([a-z0-9_-]+)/onvif/password", raw_path)
+        if m_onvif_pw:
+            payload = self._read_json_body()
+            if payload is None:
+                self._send_json({"ok": False, "error": "Body JSON tidak valid"}, 400)
+                return
+            store = load_store(CONFIG_DIR)
+            if not self._check_admin_pin(store, payload):
+                self._send_json({"ok": False, "error": "PIN Admin salah"}, 403)
+                return
+            try:
+                oport = int(payload.get("onvif_port", 80))
+            except (TypeError, ValueError):
+                self._send_json({"ok": False, "error": "Port ONVIF tidak valid"}, 400)
+                return
+            ok, msg = change_onvif_camera_password(
+                m_onvif_pw.group(1),
+                oport,
+                str(payload.get("username", "admin")),
+                str(payload.get("new_password", "")),
+                CONFIG_DIR,
+            )
+            self._send_json({"ok": ok, "message": msg}, 200 if ok else 400)
             return
 
         # Per-camera controls: /api/cameras/<id>/<kind>/<action>

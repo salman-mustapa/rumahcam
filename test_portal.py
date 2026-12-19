@@ -130,6 +130,31 @@ class TestRumahCamVMS(unittest.TestCase):
             self.assertTrue(f2.exists())
             self.assertEqual(result["removed_files"], 2)
 
+    def test_onvif_soap_and_password_validation(self):
+        xml = server.build_onvif_set_user_soap("admin", "old<pass>", "admin", "new&pass")
+        self.assertIn("<tds:SetUser>", xml)
+        self.assertIn("PasswordDigest", xml)
+        self.assertIn("new&amp;pass", xml)
+        self.assertNotIn("old<pass>", xml)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cdir = Path(tmp)
+            server.add_camera({
+                "name": "V380 Cam",
+                "type": "v380",
+                "ip": "192.168.1.50",
+                "device_id": "12345678",
+                "password": "secret",
+            }, config_dir=cdir)
+            # Must reject ONVIF password change on V380 camera
+            ok_v380, _ = server.change_onvif_camera_password("cam1", 80, "admin", "newpass123", config_dir=cdir)
+            self.assertFalse(ok_v380)
+            # Must reject invalid port / short password
+            ok_port, _ = server.change_onvif_camera_password("cam1", 99999, "admin", "newpass123", config_dir=cdir)
+            self.assertFalse(ok_port)
+            ok_short, _ = server.change_onvif_camera_password("cam1", 80, "admin", "12", config_dir=cdir)
+            self.assertFalse(ok_short)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

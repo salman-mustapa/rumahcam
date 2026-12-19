@@ -236,7 +236,19 @@
     .video-frame:-webkit-full-screen {
       width: 100vw; height: 100vh; aspect-ratio: auto; background: #000;
     }
-    video#singlePlayer { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+    video#singlePlayer {
+      width: 100%; height: 100%; object-fit: contain; background: #000; display: block;
+      transform-origin: center center; transition: transform 0.08s ease-out;
+    }
+    .video-frame.zoomed { cursor: grab; }
+    .video-frame.zoomed:active { cursor: grabbing; }
+
+    .zoom-badge {
+      display: none; padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+      font-family: var(--font-mono); background: rgba(56, 189, 248, 0.2);
+      border: 1px solid rgba(56, 189, 248, 0.55); color: #bae6fd; backdrop-filter: blur(8px);
+    }
+    .zoom-badge.visible { display: inline-flex; align-items: center; gap: 5px; }
 
     .video-overlay-top {
       position: absolute; top: 12px; left: 12px; right: 12px;
@@ -266,49 +278,63 @@
     }
     .video-placeholder.hidden { opacity: 0; pointer-events: none; }
 
-    /* Floating Action Button (FAB) PTZ inside Video Stage (works in Fullscreen & Mobile!) */
+    /* Floating Action Button (FAB) Controls — ONLY visible in Fullscreen Mode! */
     .fab-ptz-wrap {
-      position: absolute; right: 14px; bottom: 56px; z-index: 12;
-      display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+      position: absolute; right: 18px; bottom: 64px; z-index: 20;
+      display: none; flex-direction: column; align-items: flex-end; gap: 10px;
     }
-    .video-frame:fullscreen .fab-ptz-wrap { bottom: 68px; right: 20px; }
+    .video-frame:fullscreen .fab-ptz-wrap,
+    .video-frame:-webkit-full-screen .fab-ptz-wrap {
+      display: flex;
+    }
 
     .fab-panel {
-      display: none; flex-direction: column; gap: 10px; padding: 12px;
-      border-radius: 16px; background: rgba(13, 18, 25, 0.88);
-      backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.16);
-      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+      display: none; flex-direction: column; gap: 10px; padding: 13px; width: 256px;
+      border-radius: 16px; background: rgba(11, 16, 23, 0.9);
+      backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
     }
     .fab-panel.open { display: flex; }
 
+    .fab-sec-title {
+      font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--muted); text-align: center;
+    }
+
     .dpad {
-      display: grid; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px);
-      gap: 5px; place-items: center;
+      display: grid; grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 44px);
+      gap: 6px; place-items: center; margin: 0 auto;
     }
     .dpad-btn {
-      width: 42px; height: 42px; border-radius: 11px;
-      background: rgba(30, 41, 59, 0.88); border: 1px solid rgba(255, 255, 255, 0.16);
+      width: 44px; height: 44px; border-radius: 11px;
+      background: rgba(30, 41, 59, 0.9); border: 1px solid rgba(255, 255, 255, 0.16);
       color: var(--text); display: grid; place-items: center; transition: transform 0.08s ease, background 0.12s ease;
     }
     .dpad-btn:hover { background: rgba(56, 189, 248, 0.28); border-color: var(--play); }
     .dpad-btn:active { transform: scale(0.92); background: var(--play); color: #041522; }
-    .dpad-btn.stop { background: rgba(244, 63, 94, 0.2); border-color: rgba(244, 63, 94, 0.45); color: #fda4af; }
+    .dpad-btn.stop { background: rgba(244, 63, 94, 0.22); border-color: rgba(244, 63, 94, 0.48); color: #fda4af; }
 
     .fab-quick-row { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; }
     .fab-mini {
-      padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
-      background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--text);
+      padding: 6px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+      background: rgba(30, 41, 59, 0.88); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--text);
     }
-    .fab-mini:hover { background: rgba(56, 189, 248, 0.25); }
+    .fab-mini:hover { background: rgba(56, 189, 248, 0.28); border-color: var(--play); }
+    .fab-mini.danger { background: rgba(244, 63, 94, 0.22); border-color: rgba(244, 63, 94, 0.45); color: #fda4af; }
+    .fab-mini.active { background: rgba(16, 185, 129, 0.28); border-color: rgba(16, 185, 129, 0.55); color: #6ee7b7; }
 
     .fab-trigger {
-      width: 46px; height: 46px; border-radius: 999px;
-      background: rgba(16, 185, 129, 0.92); color: #042217;
-      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.42);
-      display: grid; place-items: center; transition: transform 0.15s ease;
+      display: inline-flex; align-items: center; gap: 7px; padding: 11px 16px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.94); color: #042217; font-size: 12px; font-weight: 700;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.45); transition: transform 0.15s ease;
     }
-    .fab-trigger:hover { transform: scale(1.06); }
+    .fab-trigger:hover { transform: scale(1.04); }
     .fab-trigger.open { background: rgba(56, 189, 248, 0.95); color: #041724; }
+
+    .btn-mic.active {
+      background: var(--danger-soft); border-color: rgba(244, 63, 94, 0.55); color: #fda4af;
+      animation: pulse 1.4s ease-in-out infinite;
+    }
 
     /* Media & Control Bars */
     .media-bar {
@@ -396,17 +422,30 @@
     .access-row span { color: var(--muted); }
     .access-row code { font-family: var(--font-mono); color: #7dd3fc; background: rgba(56, 189, 248, 0.1); padding: 3px 7px; border-radius: 6px; }
 
-    .tg-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
-    .tg-check input { width: 16px; height: 16px; accent-color: var(--live); }
+    .tg-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; cursor: pointer; }
+    .tg-check input[type="checkbox"] {
+      width: 17px !important; height: 17px; margin-top: 2px; flex-shrink: 0;
+      accent-color: var(--live); cursor: pointer;
+    }
+    .toggle-card {
+      background: #0d1219; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 10px 12px; display: flex; flex-direction: column; gap: 9px;
+    }
+    .toggle-title { font-size: 13px; font-weight: 600; color: var(--text); display: block; }
+    .toggle-desc { font-size: 11px; color: var(--muted); display: block; margin-top: 1px; }
 
     .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
     @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
     .field { display: flex; flex-direction: column; gap: 4px; }
     .field.full { grid-column: 1 / -1; }
     .field label { font-size: 12px; font-weight: 600; color: #c2cfdf; }
-    .field input, .field select {
+    .field input:not([type="checkbox"]), .field select {
       width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border);
       background: #0d1219; color: var(--text); font-family: inherit; font-size: 13px;
+    }
+    .onvif-box {
+      background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.28);
+      border-radius: var(--radius-sm); padding: 12px; display: none; flex-direction: column; gap: 9px;
     }
     .field input:focus, .field select:focus { outline: none; border-color: var(--play); }
     .field small { font-size: 11px; color: var(--muted); line-height: 1.4; }
@@ -518,9 +557,12 @@
               <span class="dot pulse"></span>
               <span id="modeText">Siaran Langsung · Realtime</span>
             </span>
-            <button type="button" class="back-live-btn" id="backLiveBtn">
-              <span class="dot"></span> Kembali ke Langsung
-            </button>
+            <div class="media-group">
+              <span class="zoom-badge" id="zoomBadge">1.0×</span>
+              <button type="button" class="back-live-btn" id="backLiveBtn">
+                <span class="dot"></span> Kembali ke Langsung
+              </button>
+            </div>
           </div>
 
           <div class="video-placeholder" id="videoPlaceholder">
@@ -528,33 +570,66 @@
             <div style="font-size:13px;color:var(--muted);max-width:420px" id="placeholderDesc">Menyambungkan aliran video HD &amp; suara dari kamera.</div>
           </div>
 
-          <!-- Floating Action Button (FAB) PTZ Controller — Visible in Fullscreen & Responsive Mobile! -->
+          <!-- Floating Action Button (FAB) All-in-One Controls — ONLY visible in Fullscreen Mode! -->
           <div class="fab-ptz-wrap" id="fabPtzWrap">
             <div class="fab-panel" id="fabPanel">
-              <div class="dpad">
-                <span></span>
-                <button type="button" class="dpad-btn" data-ptz="up" title="Atas"><svg class="ico" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
-                <span></span>
-                <button type="button" class="dpad-btn" data-ptz="left" title="Kiri"><svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
-                <button type="button" class="dpad-btn stop" data-ptz="stop" title="Stop"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg></button>
-                <button type="button" class="dpad-btn" data-ptz="right" title="Kanan"><svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
-                <span></span>
-                <button type="button" class="dpad-btn" data-ptz="down" title="Bawah"><svg class="ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
-                <span></span>
+              <div id="fabPtzBlock">
+                <div class="fab-sec-title" style="margin-bottom:6px">Arah Kamera (PTZ)</div>
+                <div class="dpad">
+                  <span></span>
+                  <button type="button" class="dpad-btn" data-ptz="up" title="Atas"><svg class="ico" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
+                  <span></span>
+                  <button type="button" class="dpad-btn" data-ptz="left" title="Kiri"><svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+                  <button type="button" class="dpad-btn stop" data-ptz="stop" title="Stop"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg></button>
+                  <button type="button" class="dpad-btn" data-ptz="right" title="Kanan"><svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+                  <span></span>
+                  <button type="button" class="dpad-btn" data-ptz="down" title="Bawah"><svg class="ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+                  <span></span>
+                </div>
               </div>
-              <div class="fab-quick-row">
-                <button type="button" class="fab-mini" data-light="on">Lampu On</button>
-                <button type="button" class="fab-mini" data-light="off">Off</button>
-                <button type="button" class="fab-mini" data-siren="on">Sirene</button>
-                <button type="button" class="fab-mini" id="fabExitFsBtn" style="display:none">Keluar Penuh</button>
+
+              <div>
+                <div class="fab-sec-title" style="margin-bottom:5px">Zoom Digital &amp; Suara</div>
+                <div class="fab-quick-row">
+                  <button type="button" class="fab-mini" data-zoom="out">Zoom −</button>
+                  <button type="button" class="fab-mini" data-zoom="reset" id="fabZoomVal">1.0×</button>
+                  <button type="button" class="fab-mini" data-zoom="in">Zoom +</button>
+                  <button type="button" class="fab-mini" id="fabSoundBtn">Suara</button>
+                  <button type="button" class="fab-mini" data-mic-toggle="1">Bicara</button>
+                </div>
+              </div>
+
+              <div id="fabHwBlock">
+                <div class="fab-sec-title" style="margin-bottom:5px">Lampu, Tampilan &amp; Sirene</div>
+                <div class="fab-quick-row">
+                  <button type="button" class="fab-mini" data-light="on">Lampu On</button>
+                  <button type="button" class="fab-mini" data-light="auto">Auto</button>
+                  <button type="button" class="fab-mini" data-light="off">Off</button>
+                </div>
+                <div class="fab-quick-row" style="margin-top:5px">
+                  <button type="button" class="fab-mini" data-image="auto">Auto</button>
+                  <button type="button" class="fab-mini" data-image="color">Warna</button>
+                  <button type="button" class="fab-mini" data-image="bw">Malam</button>
+                  <button type="button" class="fab-mini" data-image="flip">Balik</button>
+                </div>
+                <div class="fab-quick-row" style="margin-top:5px">
+                  <button type="button" class="fab-mini danger" data-siren="on">Sirene 10d</button>
+                  <button type="button" class="fab-mini" data-siren="off">Matikan</button>
+                </div>
+              </div>
+
+              <div class="fab-quick-row" style="padding-top:4px;border-top:1px solid var(--border-soft)">
+                <button type="button" class="fab-mini" id="fabSnapBtn">Ambil Foto</button>
+                <button type="button" class="fab-mini danger" id="fabExitFsBtn">Keluar Penuh</button>
               </div>
             </div>
-            <button type="button" class="fab-trigger" id="fabTrigger" title="Kontrol Arah Kamera (PTZ)" aria-label="Buka kontrol arah kamera">
-              <svg class="ico" style="width:20px;height:20px" viewBox="0 0 24 24">
+            <button type="button" class="fab-trigger" id="fabTrigger" title="Buka semua kontrol kamera di layar penuh">
+              <svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24">
                 <polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/>
                 <polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/>
                 <line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/>
               </svg>
+              <span>Kontrol</span>
             </button>
           </div>
         </div>
@@ -569,6 +644,15 @@
               <span id="soundLabel">Aktifkan Suara</span>
             </button>
             <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.9" title="Volume suara">
+            <button type="button" class="btn btn-mic" id="micBtn" data-mic-toggle="1" title="Suara 2-arah: bicara ke speaker kamera (khusus kamera RTSP/ONVIF over HTTPS)">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              <span id="micLabel">Bicara</span>
+            </button>
+            <div class="seg-group" title="Zoom digital (scroll mouse / cubit layar / geser untuk pan)">
+              <button type="button" class="seg-btn" data-zoom="out" title="Perkecil">−</button>
+              <button type="button" class="seg-btn active" data-zoom="reset" id="barZoomVal" title="Reset 1.0x">1.0×</button>
+              <button type="button" class="seg-btn" data-zoom="in" title="Perbesar objek">+</button>
+            </div>
             <div class="seg-group" title="Mode streaming">
               <button type="button" class="seg-btn active" id="btnStreamRealtime">Realtime</button>
               <button type="button" class="seg-btn" id="btnStreamHls">HLS</button>
@@ -578,7 +662,7 @@
           <div class="media-group">
             <button type="button" class="btn" id="reloadLiveBtn">Muat Ulang</button>
             <button type="button" class="btn" id="snapshotBtn">Foto</button>
-            <button type="button" class="btn" id="fullscreenBtn">Penuh + PTZ</button>
+            <button type="button" class="btn" id="fullscreenBtn">Penuh + Kontrol</button>
           </div>
         </div>
       </div>
@@ -678,11 +762,51 @@
               <small>Mendukung semua kamera IP standar (Tapo, Ezviz, Hikvision, Dahua, Bardi RTSP, dll).</small>
             </div>
             <div class="field full">
-              <label class="tg-check"><input type="checkbox" id="cRecord" checked> <span>Aktifkan perekaman otomatis 24/7 (MP4 per 15 menit)</span></label>
+              <div class="toggle-card">
+                <label class="tg-check">
+                  <input type="checkbox" id="cEnabled" checked>
+                  <span>
+                    <span class="toggle-title">Aktifkan kamera ini</span>
+                    <span class="toggle-desc">Tampilkan siaran langsung kamera ini di Grid &amp; Single View RumahCam.</span>
+                  </span>
+                </label>
+                <label class="tg-check">
+                  <input type="checkbox" id="cRecord" checked>
+                  <span>
+                    <span class="toggle-title">Rekam otomatis 24/7 ke server</span>
+                    <span class="toggle-desc">Simpan arsip video MP4 otomatis tiap 15 menit (retensi otomatis, bebas penuh).</span>
+                  </span>
+                </label>
+              </div>
             </div>
             <div class="field full" id="camPinField" style="display:none">
               <label for="cPin">PIN Admin Web</label>
               <input id="cPin" type="password" placeholder="Masukkan PIN admin untuk menyimpan">
+            </div>
+          </div>
+
+          <!-- ONVIF Hardware Password Change (for RTSP/ONVIF standard IP cameras) -->
+          <div class="onvif-box" id="onvifPwBox">
+            <div style="font-size:12px;font-weight:700;color:#7dd3fc">Ganti Password Perangkat Kamera Langsung (ONVIF)</div>
+            <div style="font-size:11px;color:var(--muted);line-height:1.4">
+              Khusus kamera IP standar (Tapo, Hikvision, Dahua, Reolink, Bardi ONVIF, dll). Mengubah password di firmware kamera sekaligus memperbarui URL RTSP secara otomatis.
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="oPort">Port ONVIF</label>
+                <input id="oPort" type="number" value="80" min="1" max="65535" placeholder="80 / 8000 / 2020">
+              </div>
+              <div class="field">
+                <label for="oUser">Username Kamera</label>
+                <input id="oUser" type="text" placeholder="admin">
+              </div>
+              <div class="field full">
+                <label for="oNewPass">Password Baru Perangkat Kamera</label>
+                <input id="oNewPass" type="password" placeholder="Minimal 4 karakter">
+              </div>
+            </div>
+            <div>
+              <button type="button" class="btn" id="onvifChangePwBtn" style="border-color:rgba(56,189,248,0.45);color:#bae6fd">Ubah Password di Perangkat (ONVIF)</button>
             </div>
           </div>
           <div class="err-box" id="camErrBox"></div>
@@ -779,27 +903,35 @@
         return `${proto}//${location.hostname}:${g2rPort || 1984}/api/ws?src=${encodeURIComponent(streamName)}`;
       }
 
-      start(cam, g2rPort, mode = "realtime") {
-        const key = `${cam.id}|${mode}`;
+      start(cam, g2rPort, mode = "realtime", micStream = null) {
+        const hasMic = Boolean(micStream);
+        const key = `${cam.id}|${mode}|${hasMic ? "2way" : "1way"}`;
         if (this.streamKey === key) return;
         this.stop();
         this.streamKey = key;
         if (mode === "realtime" && cam.realtime_ready) {
-          this._startWebRTC(cam, g2rPort);
+          this._startWebRTC(cam, g2rPort, micStream);
         } else {
           this._startHLS(cam);
         }
       }
 
-      _startWebRTC(cam, g2rPort) {
+      _startWebRTC(cam, g2rPort, micStream = null) {
         if (typeof RTCPeerConnection === "undefined") { this._startMSE(cam, g2rPort); return; }
-        this.onProtoChange("WebRTC");
+        this.onProtoChange(micStream ? "WebRTC · 2-Arah" : "WebRTC");
         let gotTrack = false;
         const pc = new RTCPeerConnection({ iceServers: [] });
         this.pc = pc;
         const stream = new MediaStream();
         pc.addTransceiver("video", { direction: "recvonly" });
-        pc.addTransceiver("audio", { direction: "recvonly" });
+        if (micStream) {
+          for (const track of micStream.getAudioTracks()) {
+            pc.addTrack(track, micStream);
+          }
+          pc.addTransceiver("audio", { direction: "recvonly" });
+        } else {
+          pc.addTransceiver("audio", { direction: "recvonly" });
+        }
 
         pc.ontrack = (ev) => {
           stream.addTrack(ev.track);
@@ -878,7 +1010,7 @@
                     }
                     if (this.video.buffered.length > 0) {
                       const end = this.video.buffered.end(this.video.buffered.length - 1);
-                      if (end - this.video.currentTime > 2.2) this.video.currentTime = end - 0.35;
+                      if (end - this.video.currentTime > 1.1) this.video.currentTime = end - 0.15;
                     }
                   });
                   this.video.play().catch(() => {});
@@ -1159,7 +1291,10 @@
       }
 
       document.getElementById("archiveTitle").textContent = `Arsip · ${cur.name}`;
-      document.getElementById("fabPtzWrap").style.display = cur.type === "v380" ? "flex" : "none";
+      const isV380 = cur.type === "v380";
+      document.getElementById("fabPtzBlock").style.display = isV380 ? "block" : "none";
+      document.getElementById("fabHwBlock").style.display = isV380 ? "block" : "none";
+      document.querySelector(".control-panel").style.display = isV380 ? "flex" : "none";
 
       if (singleViewMode !== "live") return;
 
@@ -1177,13 +1312,16 @@
       }
 
       const g2rPort = (appStatus && appStatus.go2rtc_port) || 1984;
-      if (forceStream || singleCtrl.streamKey !== `${cur.id}|${preferredLiveMode}`) {
-        singleCtrl.start(cur, g2rPort, preferredLiveMode);
+      const expectedKey = `${cur.id}|${preferredLiveMode}|${activeMicStream ? "2way" : "1way"}`;
+      if (forceStream || singleCtrl.streamKey !== expectedKey) {
+        singleCtrl.start(cur, g2rPort, preferredLiveMode, activeMicStream);
       }
     }
 
     document.getElementById("singleCamSelect").addEventListener("change", (e) => {
       selectedCamId = e.target.value;
+      stopTwoWayMic(true);
+      resetZoom();
       singleViewMode = "live";
       activeClipUrl = null;
       document.getElementById("backLiveBtn").classList.remove("visible");
@@ -1200,18 +1338,170 @@
       document.getElementById("videoPlaceholder").classList.add("hidden");
     });
 
-    // Sound Controls
+    // --- Digital Zoom & Pan (1.0x - 6.0x, works in Live, Playback & Fullscreen) ---
+    let zoomScale = 1.0;
+    let panX = 0;
+    let panY = 0;
+    let isDragging = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let pinchStartDist = 0;
+    let pinchStartScale = 1.0;
+
+    function clampPan() {
+      const rect = singleStage.getBoundingClientRect();
+      const maxX = Math.max(0, (rect.width * (zoomScale - 1)) / 2);
+      const maxY = Math.max(0, (rect.height * (zoomScale - 1)) / 2);
+      panX = Math.max(-maxX, Math.min(maxX, panX));
+      panY = Math.max(-maxY, Math.min(maxY, panY));
+    }
+
+    function applyZoomUI() {
+      if (zoomScale <= 1.01) { zoomScale = 1.0; panX = 0; panY = 0; }
+      clampPan();
+      singlePlayer.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale.toFixed(2)})`;
+      singleStage.classList.toggle("zoomed", zoomScale > 1.0);
+      const txt = `${zoomScale.toFixed(1)}×`;
+      document.getElementById("barZoomVal").textContent = txt;
+      document.getElementById("fabZoomVal").textContent = txt;
+      const zb = document.getElementById("zoomBadge");
+      zb.textContent = `Zoom ${txt}`;
+      zb.classList.toggle("visible", zoomScale > 1.0);
+    }
+
+    function setZoom(next) {
+      zoomScale = Math.max(1.0, Math.min(6.0, next));
+      applyZoomUI();
+    }
+    function resetZoom() { zoomScale = 1.0; panX = 0; panY = 0; applyZoomUI(); }
+
+    document.querySelectorAll("[data-zoom]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const act = btn.dataset.zoom;
+        if (act === "in") setZoom(zoomScale + 0.5);
+        else if (act === "out") setZoom(zoomScale - 0.5);
+        else resetZoom();
+      });
+    });
+
+    singleStage.addEventListener("wheel", (e) => {
+      if (e.target.closest(".fab-ptz-wrap")) return;
+      e.preventDefault();
+      setZoom(zoomScale + (e.deltaY < 0 ? 0.35 : -0.35));
+    }, { passive: false });
+
+    singleStage.addEventListener("mousedown", (e) => {
+      if (zoomScale <= 1.0 || e.target.closest(".fab-ptz-wrap") || e.target.closest(".video-overlay-top")) return;
+      isDragging = true;
+      dragStartX = e.clientX - panX;
+      dragStartY = e.clientY - panY;
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!isDragging) return;
+      panX = e.clientX - dragStartX;
+      panY = e.clientY - dragStartY;
+      applyZoomUI();
+    });
+    window.addEventListener("mouseup", () => { isDragging = false; });
+
+    singleStage.addEventListener("touchstart", (e) => {
+      if (e.target.closest(".fab-ptz-wrap")) return;
+      if (e.touches.length === 2) {
+        pinchStartDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        pinchStartScale = zoomScale;
+      } else if (e.touches.length === 1 && zoomScale > 1.0) {
+        isDragging = true;
+        dragStartX = e.touches[0].clientX - panX;
+        dragStartY = e.touches[0].clientY - panY;
+      }
+    }, { passive: true });
+    singleStage.addEventListener("touchmove", (e) => {
+      if (e.touches.length === 2 && pinchStartDist > 0) {
+        e.preventDefault();
+        const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
+        setZoom(pinchStartScale * (dist / pinchStartDist));
+      } else if (isDragging && e.touches.length === 1 && zoomScale > 1.0) {
+        e.preventDefault();
+        panX = e.touches[0].clientX - dragStartX;
+        panY = e.touches[0].clientY - dragStartY;
+        applyZoomUI();
+      }
+    }, { passive: false });
+    singleStage.addEventListener("touchend", () => { isDragging = false; pinchStartDist = 0; });
+
+    // --- Two-Way Audio (Mic -> Camera Speaker via WebRTC Backchannel for RTSP/ONVIF) ---
+    let activeMicStream = null;
+
+    function updateMicUI() {
+      const on = Boolean(activeMicStream);
+      document.getElementById("micBtn").classList.toggle("active", on);
+      document.getElementById("micLabel").textContent = on ? "Mikrofon Aktif" : "Bicara";
+      document.querySelectorAll("[data-mic-toggle]").forEach((el) => {
+        if (el.id !== "micBtn") {
+          el.classList.toggle("active", on);
+          el.textContent = on ? "Stop Mic" : "Bicara";
+        }
+      });
+    }
+
+    function stopTwoWayMic(silent = false) {
+      if (!activeMicStream) return;
+      for (const t of activeMicStream.getTracks()) t.stop();
+      activeMicStream = null;
+      updateMicUI();
+      if (!silent) {
+        showToast("Mikrofon 2-arah dimatikan");
+        renderSingleCamera(true);
+      }
+    }
+
+    async function toggleTwoWayMic() {
+      if (activeMicStream) { stopTwoWayMic(false); return; }
+      const cam = getSelectedCamera();
+      if (!cam) return;
+      if (cam.type === "v380") {
+        showToast("Kamera V380 hanya mendukung dengar suara & sirene. Untuk bicara 2-arah gunakan kamera RTSP/ONVIF.");
+        return;
+      }
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast("Akses mikrofon mewajibkan HTTPS (aktifkan Tailscale Serve / reverse proxy HTTPS).");
+        return;
+      }
+      try {
+        activeMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        preferredLiveMode = "realtime";
+        singlePlayer.muted = false;
+        updateSoundUI();
+        updateMicUI();
+        renderSingleCamera(true);
+        showToast("Suara 2-arah aktif — Anda bisa berbicara ke kamera sekarang");
+      } catch (err) {
+        showToast("Izin mikrofon ditolak atau perangkat tidak memiliki mikrofon.");
+      }
+    }
+
+    document.querySelectorAll("[data-mic-toggle]").forEach((b) => {
+      b.addEventListener("click", (e) => { e.stopPropagation(); toggleTwoWayMic(); });
+    });
+
+    // Sound Controls (synced between media bar and fullscreen FAB)
     function updateSoundUI() {
       const muted = singlePlayer.muted || singlePlayer.volume === 0;
       const btn = document.getElementById("soundBtn");
       btn.classList.toggle("active", !muted);
       document.getElementById("soundLabel").textContent = muted ? "Aktifkan Suara" : "Suara Aktif";
+      const fabS = document.getElementById("fabSoundBtn");
+      if (fabS) {
+        fabS.classList.toggle("active", !muted);
+        fabS.textContent = muted ? "Suara Off" : "Suara On";
+      }
       document.getElementById("soundIcon").innerHTML = muted
         ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
         : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
     }
 
-    document.getElementById("soundBtn").addEventListener("click", () => {
+    function toggleSound() {
       if (singlePlayer.muted || singlePlayer.volume === 0) {
         singlePlayer.muted = false;
         if (singlePlayer.volume === 0) { singlePlayer.volume = 0.9; document.getElementById("volumeSlider").value = "0.9"; }
@@ -1222,7 +1512,11 @@
         showToast("Suara dibisukan");
       }
       updateSoundUI();
-    });
+    }
+
+    document.getElementById("soundBtn").addEventListener("click", toggleSound);
+    document.getElementById("fabSoundBtn").addEventListener("click", (e) => { e.stopPropagation(); toggleSound(); });
+    document.getElementById("fabSnapBtn").addEventListener("click", (e) => { e.stopPropagation(); document.getElementById("snapshotBtn").click(); });
 
     document.getElementById("volumeSlider").addEventListener("input", (e) => {
       const v = parseFloat(e.target.value);
@@ -1278,7 +1572,11 @@
 
     document.addEventListener("fullscreenchange", () => {
       const inFs = Boolean(document.fullscreenElement);
-      document.getElementById("fabExitFsBtn").style.display = inFs ? "inline-block" : "none";
+      if (!inFs) {
+        fabPanel.classList.remove("open");
+        fabTrigger.classList.remove("open");
+      }
+      applyZoomUI();
     });
 
     // FAB Toggle
@@ -1431,8 +1729,10 @@
 
     function toggleCamTypeFields() {
       const isV380 = cType.value === "v380";
+      const isEdit = Boolean(document.getElementById("cEditId").value);
       document.querySelectorAll(".v380-only").forEach((el) => { el.style.display = isV380 ? "flex" : "none"; });
       document.querySelectorAll(".rtsp-only").forEach((el) => { el.style.display = isV380 ? "none" : "flex"; });
+      document.getElementById("onvifPwBox").style.display = (!isV380 && isEdit) ? "flex" : "none";
     }
     cType.addEventListener("change", toggleCamTypeFields);
 
@@ -1445,6 +1745,7 @@
       document.getElementById("deleteCamBtn").style.display = isEdit ? "inline-flex" : "none";
       document.getElementById("camPinField").style.display = (appStatus && appStatus.has_admin_pin) ? "flex" : "none";
       document.getElementById("cPin").value = "";
+      document.getElementById("oNewPass").value = "";
 
       if (isEdit) {
         cType.value = existingCam.type || "v380";
@@ -1452,9 +1753,11 @@
         document.getElementById("cIp").value = existingCam.ip || "";
         document.getElementById("cDevId").value = existingCam.device_id || "";
         document.getElementById("cUser").value = existingCam.username || "";
+        document.getElementById("oUser").value = existingCam.username || "admin";
         document.getElementById("cPass").value = "";
         document.getElementById("cPass").placeholder = existingCam.has_password ? "Tersimpan (isi untuk mengganti)" : "Wajib isi password kamera";
         document.getElementById("cRtsp").value = "";
+        document.getElementById("cEnabled").checked = existingCam.enabled !== false;
         document.getElementById("cRecord").checked = existingCam.record_24x7 !== false;
       } else if (prefillDiscovered) {
         cType.value = prefillDiscovered.type || "v380";
@@ -1464,6 +1767,7 @@
         document.getElementById("cUser").value = prefillDiscovered.device_id || "admin";
         document.getElementById("cPass").value = "";
         document.getElementById("cRtsp").value = prefillDiscovered.type === "rtsp" ? `rtsp://admin:password@${prefillDiscovered.ip}:554/stream1` : "";
+        document.getElementById("cEnabled").checked = true;
         document.getElementById("cRecord").checked = true;
       } else {
         cType.value = "v380";
@@ -1473,11 +1777,48 @@
         document.getElementById("cUser").value = "";
         document.getElementById("cPass").value = "";
         document.getElementById("cRtsp").value = "";
+        document.getElementById("cEnabled").checked = true;
         document.getElementById("cRecord").checked = true;
       }
       toggleCamTypeFields();
       camModal.classList.add("open");
     }
+
+    document.getElementById("onvifChangePwBtn").addEventListener("click", async () => {
+      const editId = document.getElementById("cEditId").value;
+      const err = document.getElementById("camErrBox");
+      err.style.display = "none";
+      const newPw = document.getElementById("oNewPass").value;
+      if (!newPw || newPw.length < 4) {
+        err.textContent = "Password baru ONVIF minimal 4 karakter.";
+        err.style.display = "block";
+        return;
+      }
+      try {
+        const resp = await fetch(`/api/cameras/${editId}/onvif/password`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            onvif_port: parseInt(document.getElementById("oPort").value || "80", 10),
+            username: document.getElementById("oUser").value.trim() || "admin",
+            new_password: newPw,
+            admin_pin: document.getElementById("cPin").value,
+          }),
+        });
+        const d = await resp.json().catch(() => ({}));
+        if (!resp.ok || !d.ok) {
+          err.textContent = d.message || d.error || "Gagal mengubah password ONVIF";
+          err.style.display = "block";
+          return;
+        }
+        document.getElementById("oNewPass").value = "";
+        showToast(d.message);
+        await refreshStatus(true);
+      } catch (_) {
+        err.textContent = "Gagal menghubungi server";
+        err.style.display = "block";
+      }
+    });
 
     function closeCamModal() { camModal.classList.remove("open"); }
     document.getElementById("addCamBtn").addEventListener("click", () => openCamModal(null));
@@ -1498,6 +1839,7 @@
         username: document.getElementById("cUser").value.trim(),
         password: document.getElementById("cPass").value,
         rtsp_url: document.getElementById("cRtsp").value.trim(),
+        enabled: document.getElementById("cEnabled").checked,
         record_24x7: document.getElementById("cRecord").checked,
         admin_pin: document.getElementById("cPin").value,
       };
