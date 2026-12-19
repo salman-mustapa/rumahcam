@@ -1,0 +1,14 @@
+api:
+  listen: ":1984"
+  origin: "*"
+
+rtsp:
+  listen: ":8556"
+
+webrtc:
+  listen: ":8555"
+  candidates:
+    - ${LAN_IP}:8555
+    - ${TAILSCALE_IP}:8555
+
+streams: {}

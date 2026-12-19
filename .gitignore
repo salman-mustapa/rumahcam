@@ -1,0 +1,16 @@
+# Secrets & runtime configuration (NEVER commit!)
+.env
+config/
+recordings/
+
+# Local third-party checkout (cloned cleanly during Docker build via Dockerfile.decoder)
+v380-decoder/
+
+# Python / OS artifacts
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.DS_Store
+*.log
+*.mp4

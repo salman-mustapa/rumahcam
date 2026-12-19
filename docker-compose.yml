@@ -1,0 +1,88 @@
+services:
+  v380-decoder:
+    build:
+      context: .
+      dockerfile: Dockerfile.decoder
+    container_name: cctv-v380-decoder
+    entrypoint: ["/bin/sh", "/decoder-entry.sh"]
+    volumes:
+      - ./decoder-entry.sh:/decoder-entry.sh:ro
+      - ./config:/config
+    environment:
+      - TZ=${TZ:-Asia/Makassar}
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+    restart: unless-stopped
+    networks:
+      - cctv-net
+
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    container_name: cctv-go2rtc
+    depends_on:
+      - v380-decoder
+    ports:
+      - "${GO2RTC_API_PORT:-1984}:1984"
+      - "${GO2RTC_WEBRTC_PORT:-8555}:8555/tcp"
+      - "${GO2RTC_WEBRTC_PORT:-8555}:8555/udp"
+    volumes:
+      - ./go2rtc.yaml:/config/go2rtc.yaml:ro
+    environment:
+      - LAN_IP=${LAN_IP:-192.168.1.10}
+      - TAILSCALE_IP=${TAILSCALE_IP:-127.0.0.1}
+      - TZ=${TZ:-Asia/Makassar}
+    deploy:
+      resources:
+        limits:
+          memory: 192M
+    restart: unless-stopped
+    networks:
+      - cctv-net
+
+  cctv-portal:
+    build:
+      context: .
+      dockerfile: Dockerfile.portal
+    container_name: cctv-portal
+    depends_on:
+      - v380-decoder
+      - go2rtc
+    ports:
+      - "${PORTAL_PORT:-8090}:8090"
+    volumes:
+      - ./recordings:/recordings
+      - ./config:/config
+    tmpfs:
+      - /tmp/hls:size=128m
+    environment:
+      - CAMERA_NAME=${CAMERA_NAME:-RumahCam — Ruang Utama}
+      - LAN_IP=${LAN_IP:-192.168.1.10}
+      - LAN_SUBNET=${LAN_SUBNET:-192.168.1.0/24}
+      - TAILSCALE_IP=${TAILSCALE_IP:-}
+      - PORTAL_PORT=${PORTAL_PORT:-8090}
+      - GO2RTC_API_PORT=${GO2RTC_API_PORT:-1984}
+      - PORTAL_ADMIN_PIN=${PORTAL_ADMIN_PIN:-}
+      - V380_IP=${V380_IP:-}
+      - V380_PORT=${V380_PORT:-8800}
+      - V380_DEVICE_ID=${V380_DEVICE_ID:-}
+      - V380_USERNAME=${V380_USERNAME:-admin}
+      - V380_PASSWORD=${V380_PASSWORD:-}
+      - CCTV_SEGMENT_SECONDS=${CCTV_SEGMENT_SECONDS:-900}
+      - CCTV_RETENTION_DAYS=${CCTV_RETENTION_DAYS:-7}
+      - CCTV_MAX_GB=${CCTV_MAX_GB:-50}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+      - TELEGRAM_CHAT_ID=${TELEGRAM_CHAT_ID:-}
+      - TZ=${TZ:-Asia/Makassar}
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+    restart: unless-stopped
+    networks:
+      - cctv-net
+
+networks:
+  cctv-net:
+    driver: bridge

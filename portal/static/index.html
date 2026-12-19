@@ -1,0 +1,1683 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>RumahCam — Multi-Camera Realtime VMS &amp; Rekaman 24/7</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0a0e13;
+      --surface: #121821;
+      --surface-alt: #18202c;
+      --border: #243041;
+      --border-soft: rgba(255, 255, 255, 0.07);
+      --text: #eef3f8;
+      --muted: #8b9bb0;
+      --live: #10b981;
+      --live-soft: rgba(16, 185, 129, 0.14);
+      --play: #38bdf8;
+      --play-soft: rgba(56, 189, 248, 0.14);
+      --warn: #f59e0b;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --danger: #f43f5e;
+      --danger-soft: rgba(244, 63, 94, 0.14);
+      --radius: 14px;
+      --radius-sm: 10px;
+      --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0; background: var(--bg); color: var(--text);
+      font-family: var(--font-sans); -webkit-font-smoothing: antialiased; min-height: 100vh;
+    }
+    button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
+
+    /* Top Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 35;
+      backdrop-filter: blur(14px); background: rgba(10, 14, 19, 0.9);
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .topbar-inner {
+      max-width: 1680px; margin: 0 auto; padding: 10px 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-mark {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(145deg, #17273b, #0f1722);
+      border: 1px solid var(--border); display: grid; place-items: center; flex-shrink: 0;
+    }
+    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+
+    .toolbar-mid, .toolbar-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+    .grid-switcher {
+      display: inline-flex; background: #0d1219; border: 1px solid var(--border);
+      border-radius: 10px; padding: 3px; gap: 2px;
+    }
+    .grid-btn {
+      padding: 5px 9px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      font-family: var(--font-mono); color: var(--muted); transition: all 0.15s ease;
+    }
+    .grid-btn:hover { color: var(--text); background: var(--surface-alt); }
+    .grid-btn.active { background: var(--play-soft); color: #bae6fd; }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .pill.mono { font-family: var(--font-mono); font-weight: 500; color: var(--muted); }
+    .pill.live { background: var(--live-soft); border-color: rgba(16, 185, 129, 0.35); color: #6ee7b7; }
+    .pill.warn { background: var(--warn-soft); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d; }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .dot.pulse { animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 12px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600;
+      background: var(--surface-alt); border: 1px solid var(--border); color: var(--text);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .btn:hover { background: #222d3d; border-color: #34455d; }
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 8px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 700;
+      background: var(--live); color: #052e1f;
+    }
+    .btn-primary:hover { filter: brightness(1.08); }
+    .btn-danger {
+      background: var(--danger-soft); border: 1px solid rgba(244, 63, 94, 0.4); color: #fda4af;
+    }
+    .btn-sound { background: var(--warn-soft); border-color: rgba(245, 158, 11, 0.45); color: #fde68a; }
+    .btn-sound.active { background: var(--live-soft); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
+
+    /* Discovered Alert Strip */
+    .discover-strip { max-width: 1680px; margin: 12px auto 0; padding: 0 16px; display: none; }
+    .discover-strip.visible { display: block; }
+    .discover-card {
+      background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(18, 24, 33, 0.96));
+      border: 1px solid rgba(56, 189, 248, 0.35); border-radius: var(--radius);
+      padding: 12px 15px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .discover-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    /* Multi-View Grid Container */
+    .wall-wrap { max-width: 1680px; margin: 0 auto; padding: 14px 16px 24px; display: none; }
+    .wall-wrap.active { display: block; }
+
+    .wall-head {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .wall-hint { font-size: 12px; color: var(--muted); }
+
+    .cam-grid { display: grid; gap: 10px; width: 100%; }
+    .cam-grid.g-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .cam-grid.g-8 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .cam-grid.g-16 { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+    .cam-grid.g-36 { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+    .cam-grid.g-64 { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 4px; }
+
+    @media (max-width: 960px) {
+      .cam-grid.g-8, .cam-grid.g-16 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .cam-grid.g-36, .cam-grid.g-64 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    }
+    @media (max-width: 560px) {
+      .cam-grid.g-4, .cam-grid.g-8 { grid-template-columns: 1fr; }
+      .cam-grid.g-16, .cam-grid.g-36, .cam-grid.g-64 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+
+    .cam-tile {
+      position: relative; aspect-ratio: 16 / 9; background: #06080b;
+      border: 1px solid var(--border); border-radius: 10px; overflow: hidden;
+      cursor: pointer; user-select: none; transition: border-color 0.15s ease;
+    }
+    .cam-tile:hover { border-color: var(--play); }
+    .cam-tile video { width: 100%; height: 100%; object-fit: cover; display: block; background: #000; }
+
+    .tile-top {
+      position: absolute; top: 7px; left: 7px; right: 7px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      pointer-events: none;
+    }
+    .tile-name {
+      display: inline-flex; align-items: center; gap: 6px; max-width: 78%;
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      background: rgba(8, 12, 17, 0.8); backdrop-filter: blur(6px);
+      border: 1px solid rgba(255, 255, 255, 0.12); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .tile-name.online { color: #a7f3d0; }
+    .tile-name.offline { color: #fda4af; }
+
+    .tile-actions {
+      display: flex; gap: 4px; opacity: 0; transition: opacity 0.15s ease; pointer-events: auto;
+    }
+    .cam-tile:hover .tile-actions, .cam-tile:focus-within .tile-actions { opacity: 1; }
+    @media (hover: none) { .tile-actions { opacity: 0.92; } }
+
+    .tile-icon {
+      width: 26px; height: 26px; border-radius: 7px; background: rgba(10, 14, 19, 0.84);
+      border: 1px solid rgba(255, 255, 255, 0.18); color: var(--text);
+      display: grid; place-items: center;
+    }
+    .tile-icon:hover { background: var(--play); color: #061826; }
+
+    .tile-bottom {
+      position: absolute; bottom: 6px; left: 7px; right: 7px;
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 10px; font-family: var(--font-mono); color: rgba(238, 243, 248, 0.72);
+      pointer-events: none;
+    }
+    .tile-tag {
+      padding: 2px 6px; border-radius: 5px; background: rgba(8, 12, 17, 0.72);
+    }
+
+    .cam-tile.empty-slot {
+      border-style: dashed; border-color: rgba(139, 155, 176, 0.22);
+      background: rgba(18, 24, 33, 0.45); display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 4px; color: var(--muted);
+    }
+    .cam-tile.empty-slot:hover { border-color: rgba(56, 189, 248, 0.5); color: var(--text); }
+    .slot-ch { font-family: var(--font-mono); font-size: 11px; opacity: 0.7; }
+    .slot-add { font-size: 11px; opacity: 0.55; }
+
+    .cam-tile.discovered-slot {
+      border: 1px dashed rgba(56, 189, 248, 0.7);
+      background: radial-gradient(circle at center, rgba(56, 189, 248, 0.14), rgba(14, 19, 26, 0.95));
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      text-align: center; padding: 10px; gap: 6px;
+    }
+
+    /* Single View Workspace */
+    .single-wrap {
+      max-width: 1520px; margin: 0 auto; padding: 16px;
+      display: none; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start;
+    }
+    .single-wrap.active { display: grid; }
+    @media (max-width: 1024px) {
+      .single-wrap.active { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
+    }
+
+    .single-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      flex-wrap: wrap; margin-bottom: 10px;
+    }
+    .cam-select {
+      padding: 7px 11px; border-radius: 9px; background: var(--surface);
+      border: 1px solid var(--border); color: var(--text); font-family: inherit;
+      font-size: 13px; font-weight: 600;
+    }
+
+    .stage-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .video-shell {
+      background: #06080b; border: 1px solid var(--border); border-radius: var(--radius);
+      overflow: hidden; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Stage container that enters Fullscreen (keeps overlays + FAB PTZ visible!) */
+    .video-frame {
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      background: radial-gradient(circle at center, #111824 0%, #06080b 75%);
+      display: flex; align-items: center; justify-content: center; overflow: hidden;
+    }
+    .video-frame:fullscreen {
+      width: 100vw; height: 100vh; aspect-ratio: auto; background: #000;
+    }
+    .video-frame:-webkit-full-screen {
+      width: 100vw; height: 100vh; aspect-ratio: auto; background: #000;
+    }
+    video#singlePlayer { width: 100%; height: 100%; object-fit: contain; background: #000; display: block; }
+
+    .video-overlay-top {
+      position: absolute; top: 12px; left: 12px; right: 12px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; pointer-events: none; z-index: 6;
+    }
+    .video-overlay-top > * { pointer-events: auto; }
+
+    .mode-badge {
+      display: inline-flex; align-items: center; gap: 7px; padding: 5px 11px;
+      border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(9, 13, 18, 0.82); backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+    .mode-badge.live { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+    .mode-badge.playback { color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45); }
+
+    .back-live-btn {
+      display: none; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 999px;
+      font-size: 12px; font-weight: 600; background: var(--live); color: #052e1f;
+    }
+    .back-live-btn.visible { display: inline-flex; }
+
+    .video-placeholder {
+      position: absolute; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 24px; gap: 8px;
+      background: rgba(6, 8, 11, 0.74); transition: opacity 0.25s ease; z-index: 4;
+    }
+    .video-placeholder.hidden { opacity: 0; pointer-events: none; }
+
+    /* Floating Action Button (FAB) PTZ inside Video Stage (works in Fullscreen & Mobile!) */
+    .fab-ptz-wrap {
+      position: absolute; right: 14px; bottom: 56px; z-index: 12;
+      display: flex; flex-direction: column; align-items: flex-end; gap: 10px;
+    }
+    .video-frame:fullscreen .fab-ptz-wrap { bottom: 68px; right: 20px; }
+
+    .fab-panel {
+      display: none; flex-direction: column; gap: 10px; padding: 12px;
+      border-radius: 16px; background: rgba(13, 18, 25, 0.88);
+      backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.6);
+    }
+    .fab-panel.open { display: flex; }
+
+    .dpad {
+      display: grid; grid-template-columns: repeat(3, 42px); grid-template-rows: repeat(3, 42px);
+      gap: 5px; place-items: center;
+    }
+    .dpad-btn {
+      width: 42px; height: 42px; border-radius: 11px;
+      background: rgba(30, 41, 59, 0.88); border: 1px solid rgba(255, 255, 255, 0.16);
+      color: var(--text); display: grid; place-items: center; transition: transform 0.08s ease, background 0.12s ease;
+    }
+    .dpad-btn:hover { background: rgba(56, 189, 248, 0.28); border-color: var(--play); }
+    .dpad-btn:active { transform: scale(0.92); background: var(--play); color: #041522; }
+    .dpad-btn.stop { background: rgba(244, 63, 94, 0.2); border-color: rgba(244, 63, 94, 0.45); color: #fda4af; }
+
+    .fab-quick-row { display: flex; gap: 5px; justify-content: center; flex-wrap: wrap; }
+    .fab-mini {
+      padding: 5px 9px; border-radius: 8px; font-size: 11px; font-weight: 600;
+      background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.14); color: var(--text);
+    }
+    .fab-mini:hover { background: rgba(56, 189, 248, 0.25); }
+
+    .fab-trigger {
+      width: 46px; height: 46px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.92); color: #042217;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.42);
+      display: grid; place-items: center; transition: transform 0.15s ease;
+    }
+    .fab-trigger:hover { transform: scale(1.06); }
+    .fab-trigger.open { background: rgba(56, 189, 248, 0.95); color: #041724; }
+
+    /* Media & Control Bars */
+    .media-bar {
+      padding: 11px 14px; background: var(--surface); border-top: 1px solid var(--border-soft);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+    }
+    .media-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    input[type="range"]#volumeSlider { width: 74px; accent-color: var(--live); cursor: pointer; }
+
+    .control-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .control-section { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .control-label { font-size: 12px; font-weight: 600; color: var(--muted); }
+    .seg-group { display: inline-flex; background: #0e131a; border: 1px solid var(--border); border-radius: 9px; padding: 3px; gap: 3px; }
+    .seg-btn { padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .seg-btn:hover { color: var(--text); background: var(--surface-alt); }
+    .seg-btn.active { background: var(--play-soft); color: #bae6fd; }
+    .icon-btn {
+      width: 34px; height: 34px; border-radius: 9px; background: var(--surface-alt);
+      border: 1px solid var(--border); display: grid; place-items: center; color: var(--text);
+    }
+    .icon-btn:hover { background: #222d3d; border-color: #3a4c66; }
+
+    /* Archive Panel */
+    .archive-panel {
+      background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+      display: flex; flex-direction: column; overflow: hidden; max-height: calc(100vh - 96px);
+    }
+    @media (max-width: 1024px) { .archive-panel { max-height: none; } }
+    .archive-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--border-soft); }
+    .archive-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
+    .archive-title { font-size: 14px; font-weight: 700; }
+    .archive-sub { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
+    .storage-bar { height: 5px; border-radius: 999px; background: #0d1219; overflow: hidden; margin-bottom: 12px; }
+    .storage-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--live), var(--play)); transition: width 0.35s ease; }
+    .date-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .date-tab {
+      flex-shrink: 0; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      color: var(--muted); background: #0e131a; border: 1px solid var(--border);
+    }
+    .date-tab.active { background: var(--play-soft); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
+    .clip-list { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px; min-height: 180px; }
+    .clip-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 9px 11px; border-radius: var(--radius-sm); background: #0e131a; border: 1px solid transparent;
+    }
+    .clip-item:hover { background: var(--surface-alt); border-color: var(--border); }
+    .clip-item.playing { background: var(--play-soft); border-color: rgba(56, 189, 248, 0.45); }
+    .clip-info { min-width: 0; cursor: pointer; flex: 1; }
+    .clip-time { display: flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; }
+    .clip-meta { margin-top: 2px; font-size: 12px; color: var(--muted); }
+    .rec-tag { font-family: var(--font-sans); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: var(--danger-soft); color: #fda4af; }
+    .clip-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+    .clip-btn {
+      padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      background: var(--surface-alt); border: 1px solid var(--border); color: var(--text);
+      text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    }
+    .empty-state { padding: 32px 14px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; }
+
+    /* Modals */
+    .modal-backdrop {
+      position: fixed; inset: 0; z-index: 60; background: rgba(5, 8, 12, 0.8);
+      backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%; max-width: 540px; max-height: 92vh; overflow-y: auto;
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+    .modal-head { padding: 15px 18px; border-bottom: 1px solid var(--border-soft); display: flex; align-items: center; justify-content: space-between; }
+    .modal-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+    .modal-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 13px; }
+    .modal-foot { padding: 13px 18px; border-top: 1px solid var(--border-soft); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+
+    .access-box, .tg-box {
+      background: #0d1219; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 11px 12px; display: flex; flex-direction: column; gap: 7px;
+    }
+    .tg-box { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+    .access-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; flex-wrap: wrap; }
+    .access-row span { color: var(--muted); }
+    .access-row code { font-family: var(--font-mono); color: #7dd3fc; background: rgba(56, 189, 248, 0.1); padding: 3px 7px; border-radius: 6px; }
+
+    .tg-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+    .tg-check input { width: 16px; height: 16px; accent-color: var(--live); }
+
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
+    @media (max-width: 520px) { .form-grid { grid-template-columns: 1fr; } }
+    .field { display: flex; flex-direction: column; gap: 4px; }
+    .field.full { grid-column: 1 / -1; }
+    .field label { font-size: 12px; font-weight: 600; color: #c2cfdf; }
+    .field input, .field select {
+      width: 100%; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border);
+      background: #0d1219; color: var(--text); font-family: inherit; font-size: 13px;
+    }
+    .field input:focus, .field select:focus { outline: none; border-color: var(--play); }
+    .field small { font-size: 11px; color: var(--muted); line-height: 1.4; }
+    .err-box {
+      display: none; padding: 9px 12px; border-radius: 9px; background: var(--danger-soft);
+      border: 1px solid rgba(244, 63, 94, 0.4); color: #fda4af; font-size: 12px;
+    }
+
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(16px);
+      background: #1a2433; border: 1px solid #354761; color: var(--text); padding: 9px 16px;
+      border-radius: 999px; font-size: 13px; font-weight: 500; opacity: 0; pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease; z-index: 80; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    svg.ico { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="ico" style="width:18px;height:18px;color:#38bdf8" viewBox="0 0 24 24">
+            <path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/>
+            <circle cx="12" cy="13" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">RumahCam</div>
+          <div class="brand-sub" id="topSub">Multi-Camera Realtime VMS</div>
+        </div>
+      </div>
+
+      <div class="toolbar-mid">
+        <div class="grid-switcher" role="group" aria-label="Jumlah tampilan kamera">
+          <button type="button" class="grid-btn active" data-layout="1" title="Single View">1</button>
+          <button type="button" class="grid-btn" data-layout="4" title="4 Kamera (2x2)">4</button>
+          <button type="button" class="grid-btn" data-layout="8" title="8 Kamera">8</button>
+          <button type="button" class="grid-btn" data-layout="16" title="16 Kamera (4x4)">16</button>
+          <button type="button" class="grid-btn" data-layout="36" title="36 Kamera (6x6)">36</button>
+          <button type="button" class="grid-btn" data-layout="64" title="64 Kamera (8x8)">64</button>
+        </div>
+        <button type="button" class="btn" id="scanBtn" title="Cari kamera baru di jaringan Wi-Fi">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+          <span>Scan Kamera</span>
+        </button>
+        <button type="button" class="btn" id="addCamBtn" title="Tambah kamera baru">
+          <svg class="ico" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          <span>Tambah</span>
+        </button>
+      </div>
+
+      <div class="toolbar-right">
+        <span class="pill" id="camCountPill"><span class="dot"></span> 0 Aktif</span>
+        <span class="pill mono" id="clockPill">--:--:-- WITA</span>
+        <button type="button" class="btn" id="openGlobalBtn">
+          <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          <span>Pengaturan</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="discover-strip" id="discoverStrip">
+    <div class="discover-card">
+      <div>
+        <strong style="font-size:13px;color:#7dd3fc">Kamera baru terdeteksi otomatis di jaringan rumah!</strong>
+        <div style="font-size:12px;color:var(--muted);margin-top:2px">Klik kamera di samping untuk langsung menghubungkannya ke RumahCam.</div>
+      </div>
+      <div class="discover-chips" id="discoverChips"></div>
+    </div>
+  </section>
+
+  <!-- MULTI-CAMERA WALL VIEW (4 / 8 / 16 / 36 / 64) -->
+  <section class="wall-wrap" id="wallWrap">
+    <div class="wall-head">
+      <div class="wall-hint">Klik 2× (double-click / double-tap) pada layar kamera mana pun untuk masuk <strong>Single View</strong> + kontrol PTZ &amp; rekaman.</div>
+      <div class="toolbar-right" id="wallPager" style="display:none">
+        <button type="button" class="btn" id="prevPageBtn">‹ Sebelumnya</button>
+        <span class="pill mono" id="pageLabel">Hal 1/1</span>
+        <button type="button" class="btn" id="nextPageBtn">Berikutnya ›</button>
+      </div>
+    </div>
+    <div class="cam-grid g-4" id="camGrid"></div>
+  </section>
+
+  <!-- SINGLE CAMERA VIEW (1) -->
+  <main class="single-wrap active" id="singleWrap">
+    <section class="stage-col">
+      <div class="single-header">
+        <div class="media-group">
+          <button type="button" class="btn" id="backToGridBtn">
+            <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span>Grid Kamera</span>
+          </button>
+          <select class="cam-select" id="singleCamSelect" aria-label="Pilih kamera"></select>
+        </div>
+        <button type="button" class="btn" id="editCurrentCamBtn">Edit Kamera Ini</button>
+      </div>
+
+      <div class="video-shell">
+        <div class="video-frame" id="singleStage">
+          <video id="singlePlayer" playsinline autoplay muted controls></video>
+
+          <div class="video-overlay-top">
+            <span class="mode-badge live" id="modeBadge">
+              <span class="dot pulse"></span>
+              <span id="modeText">Siaran Langsung · Realtime</span>
+            </span>
+            <button type="button" class="back-live-btn" id="backLiveBtn">
+              <span class="dot"></span> Kembali ke Langsung
+            </button>
+          </div>
+
+          <div class="video-placeholder" id="videoPlaceholder">
+            <div style="font-size:15px;font-weight:600" id="placeholderTitle">Menghubungkan siaran realtime...</div>
+            <div style="font-size:13px;color:var(--muted);max-width:420px" id="placeholderDesc">Menyambungkan aliran video HD &amp; suara dari kamera.</div>
+          </div>
+
+          <!-- Floating Action Button (FAB) PTZ Controller — Visible in Fullscreen & Responsive Mobile! -->
+          <div class="fab-ptz-wrap" id="fabPtzWrap">
+            <div class="fab-panel" id="fabPanel">
+              <div class="dpad">
+                <span></span>
+                <button type="button" class="dpad-btn" data-ptz="up" title="Atas"><svg class="ico" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
+                <span></span>
+                <button type="button" class="dpad-btn" data-ptz="left" title="Kiri"><svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+                <button type="button" class="dpad-btn stop" data-ptz="stop" title="Stop"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg></button>
+                <button type="button" class="dpad-btn" data-ptz="right" title="Kanan"><svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+                <span></span>
+                <button type="button" class="dpad-btn" data-ptz="down" title="Bawah"><svg class="ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+                <span></span>
+              </div>
+              <div class="fab-quick-row">
+                <button type="button" class="fab-mini" data-light="on">Lampu On</button>
+                <button type="button" class="fab-mini" data-light="off">Off</button>
+                <button type="button" class="fab-mini" data-siren="on">Sirene</button>
+                <button type="button" class="fab-mini" id="fabExitFsBtn" style="display:none">Keluar Penuh</button>
+              </div>
+            </div>
+            <button type="button" class="fab-trigger" id="fabTrigger" title="Kontrol Arah Kamera (PTZ)" aria-label="Buka kontrol arah kamera">
+              <svg class="ico" style="width:20px;height:20px" viewBox="0 0 24 24">
+                <polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/>
+                <polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/>
+                <line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="media-bar">
+          <div class="media-group">
+            <button type="button" class="btn btn-sound" id="soundBtn">
+              <svg class="ico" id="soundIcon" viewBox="0 0 24 24">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+              </svg>
+              <span id="soundLabel">Aktifkan Suara</span>
+            </button>
+            <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.9" title="Volume suara">
+            <div class="seg-group" title="Mode streaming">
+              <button type="button" class="seg-btn active" id="btnStreamRealtime">Realtime</button>
+              <button type="button" class="seg-btn" id="btnStreamHls">HLS</button>
+            </div>
+          </div>
+
+          <div class="media-group">
+            <button type="button" class="btn" id="reloadLiveBtn">Muat Ulang</button>
+            <button type="button" class="btn" id="snapshotBtn">Foto</button>
+            <button type="button" class="btn" id="fullscreenBtn">Penuh + PTZ</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="control-panel">
+        <div class="control-section">
+          <span class="control-label">Arah Kamera</span>
+          <button type="button" class="icon-btn" data-ptz="left" title="Kiri"><svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+          <button type="button" class="icon-btn" data-ptz="up" title="Atas"><svg class="ico" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
+          <button type="button" class="icon-btn" data-ptz="stop" title="Stop"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg></button>
+          <button type="button" class="icon-btn" data-ptz="down" title="Bawah"><svg class="ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+          <button type="button" class="icon-btn" data-ptz="right" title="Kanan"><svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+        </div>
+        <div class="control-section">
+          <span class="control-label">Lampu</span>
+          <div class="seg-group">
+            <button type="button" class="seg-btn" data-light="on">Nyala</button>
+            <button type="button" class="seg-btn" data-light="auto">Auto</button>
+            <button type="button" class="seg-btn" data-light="off">Mati</button>
+          </div>
+        </div>
+        <div class="control-section">
+          <span class="control-label">Tampilan</span>
+          <div class="seg-group">
+            <button type="button" class="seg-btn" data-image="auto">Auto</button>
+            <button type="button" class="seg-btn" data-image="color">Warna</button>
+            <button type="button" class="seg-btn" data-image="bw">Malam</button>
+            <button type="button" class="seg-btn" data-image="flip">Balik</button>
+          </div>
+        </div>
+        <div class="control-section">
+          <span class="control-label">Speaker</span>
+          <button type="button" class="btn btn-danger" data-siren="on" title="Bunyikan alarm sirene di speaker kamera (10 detik)">Sirene 10d</button>
+          <button type="button" class="btn" data-siren="off">Matikan</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="archive-panel">
+      <div class="archive-head">
+        <div class="archive-title-row">
+          <span class="archive-title" id="archiveTitle">Arsip Rekaman</span>
+          <span class="archive-sub" id="storageText">0 GB / 50 GB</span>
+        </div>
+        <div class="storage-bar"><div class="storage-fill" id="storageFill"></div></div>
+        <div class="date-tabs" id="dateTabs"></div>
+      </div>
+      <div class="clip-list" id="clipList">
+        <div class="empty-state">Memuat daftar rekaman...</div>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ADD / EDIT CAMERA MODAL -->
+  <div class="modal-backdrop" id="camModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="camModalTitle">Tambah Kamera Baru</h3>
+        <button type="button" class="icon-btn" id="closeCamModalBtn"><svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+      <form id="camForm">
+        <div class="modal-body">
+          <input type="hidden" id="cEditId" value="">
+          <div class="form-grid">
+            <div class="field full">
+              <label for="cName">Nama Kamera</label>
+              <input id="cName" type="text" required placeholder="Contoh: Ruang Tamu / Garasi / Depan">
+            </div>
+            <div class="field full">
+              <label for="cType">Jenis Kamera</label>
+              <select id="cType">
+                <option value="v380">Kamera Wi-Fi V380 (Port 8800)</option>
+                <option value="rtsp">Kamera IP Standar (RTSP / ONVIF Port 554)</option>
+              </select>
+            </div>
+            <div class="field v380-only">
+              <label for="cIp">IP Kamera (LAN)</label>
+              <input id="cIp" type="text" placeholder="192.168.1.50">
+            </div>
+            <div class="field v380-only">
+              <label for="cDevId">ID Perangkat Kamera</label>
+              <input id="cDevId" type="text" placeholder="12345678">
+            </div>
+            <div class="field v380-only">
+              <label for="cUser">Username Kamera</label>
+              <input id="cUser" type="text" placeholder="12345678 atau admin">
+              <small>Pada firmware v31 umumnya sama dengan ID Perangkat.</small>
+            </div>
+            <div class="field v380-only">
+              <label for="cPass">Password Perangkat Kamera</label>
+              <input id="cPass" type="password" placeholder="Masukkan password kamera">
+              <small>Kosongkan saat edit jika tidak ingin mengubah.</small>
+            </div>
+            <div class="field full rtsp-only" style="display:none">
+              <label for="cRtsp">URL Stream RTSP</label>
+              <input id="cRtsp" type="text" placeholder="rtsp://admin:password@192.168.1.50:554/stream1">
+              <small>Mendukung semua kamera IP standar (Tapo, Ezviz, Hikvision, Dahua, Bardi RTSP, dll).</small>
+            </div>
+            <div class="field full">
+              <label class="tg-check"><input type="checkbox" id="cRecord" checked> <span>Aktifkan perekaman otomatis 24/7 (MP4 per 15 menit)</span></label>
+            </div>
+            <div class="field full" id="camPinField" style="display:none">
+              <label for="cPin">PIN Admin Web</label>
+              <input id="cPin" type="password" placeholder="Masukkan PIN admin untuk menyimpan">
+            </div>
+          </div>
+          <div class="err-box" id="camErrBox"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-danger" id="deleteCamBtn" style="display:none">Hapus Kamera</button>
+          <div class="media-group">
+            <button type="button" class="btn" id="cancelCamModalBtn">Batal</button>
+            <button type="submit" class="btn-primary">Simpan Kamera</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- GLOBAL SETTINGS MODAL -->
+  <div class="modal-backdrop" id="globalModal" role="dialog" aria-modal="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Pengaturan RumahCam, Akses &amp; Telegram</h3>
+        <button type="button" class="icon-btn" id="closeGlobalBtn"><svg class="ico" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+      </div>
+      <form id="globalForm">
+        <div class="modal-body">
+          <div class="access-box">
+            <div class="access-row"><span>Wi-Fi Rumah (Keluarga)</span><code id="infoLanUrl">-</code></div>
+            <div class="access-row"><span>Remote Luar Rumah (Tailscale)</span><code id="infoTsUrl">-</code></div>
+          </div>
+
+          <div class="tg-box">
+            <label class="tg-check"><input type="checkbox" id="gTgNotify" checked> <span>Notif Telegram saat rekaman baru tersimpan (teks saja)</span></label>
+            <button type="button" class="btn" id="testTgBtn">Tes Telegram</button>
+          </div>
+
+          <div class="form-grid">
+            <div class="field full">
+              <label for="gSubnet">Subnet LAN untuk Auto-Discovery Kamera</label>
+              <input id="gSubnet" type="text" placeholder="192.168.1.0/24">
+              <small>RumahCam otomatis memindai kamera baru di jaringan ini setiap 2 menit.</small>
+            </div>
+            <div class="field full" id="gCurPinWrap" style="display:none">
+              <label for="gCurPin">PIN Admin Saat Ini</label>
+              <input id="gCurPin" type="password" placeholder="Masukkan PIN admin saat ini">
+            </div>
+            <div class="field full">
+              <label for="gNewPin">Ubah / Buat PIN Admin Pengaturan Web (Opsional)</label>
+              <input id="gNewPin" type="password" placeholder="Isi untuk mengunci Pengaturan & Tambah/Edit Kamera">
+              <small>Keluarga tetap bebas menonton semua kamera &amp; rekaman tanpa PIN.</small>
+            </div>
+          </div>
+          <div class="err-box" id="globalErrBox"></div>
+        </div>
+        <div class="modal-foot">
+          <span style="font-size:11px;color:var(--muted)">RumahCam Multi-Camera VMS</span>
+          <div class="media-group">
+            <button type="button" class="btn" id="cancelGlobalBtn">Batal</button>
+            <button type="submit" class="btn-primary">Simpan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.17/dist/hls.min.js"></script>
+  <script>
+    // --- Reusable Realtime Stream Player (WebRTC -> MSE -> HLS auto-fallback) ---
+    class LiveStreamController {
+      constructor(videoEl, onProtoChange) {
+        this.video = videoEl;
+        this.onProtoChange = onProtoChange || (() => {});
+        this.hls = null;
+        this.pc = null;
+        this.ws = null;
+        this.timer = null;
+        this.streamKey = null;
+        this.disposed = false;
+      }
+
+      stop() {
+        clearTimeout(this.timer);
+        this.timer = null;
+        if (this.hls) { this.hls.destroy(); this.hls = null; }
+        if (this.ws) { try { this.ws.close(); } catch (_) {} this.ws = null; }
+        if (this.pc) { try { this.pc.close(); } catch (_) {} this.pc = null; }
+        this.video.srcObject = null;
+        this.video.removeAttribute("src");
+        this.streamKey = null;
+      }
+
+      wsUrl(streamName, g2rPort) {
+        const proto = location.protocol === "https:" ? "wss:" : "ws:";
+        return `${proto}//${location.hostname}:${g2rPort || 1984}/api/ws?src=${encodeURIComponent(streamName)}`;
+      }
+
+      start(cam, g2rPort, mode = "realtime") {
+        const key = `${cam.id}|${mode}`;
+        if (this.streamKey === key) return;
+        this.stop();
+        this.streamKey = key;
+        if (mode === "realtime" && cam.realtime_ready) {
+          this._startWebRTC(cam, g2rPort);
+        } else {
+          this._startHLS(cam);
+        }
+      }
+
+      _startWebRTC(cam, g2rPort) {
+        if (typeof RTCPeerConnection === "undefined") { this._startMSE(cam, g2rPort); return; }
+        this.onProtoChange("WebRTC");
+        let gotTrack = false;
+        const pc = new RTCPeerConnection({ iceServers: [] });
+        this.pc = pc;
+        const stream = new MediaStream();
+        pc.addTransceiver("video", { direction: "recvonly" });
+        pc.addTransceiver("audio", { direction: "recvonly" });
+
+        pc.ontrack = (ev) => {
+          stream.addTrack(ev.track);
+          this.video.srcObject = stream;
+          if (ev.track.kind === "video") {
+            gotTrack = true;
+            clearTimeout(this.timer);
+            this.video.play().catch(() => {});
+          }
+        };
+
+        const ws = new WebSocket(this.wsUrl(cam.stream_name, g2rPort));
+        this.ws = ws;
+        pc.onicecandidate = (ev) => {
+          if (ev.candidate && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "webrtc/candidate", value: ev.candidate.candidate }));
+          }
+        };
+        ws.onopen = async () => {
+          try {
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+            ws.send(JSON.stringify({ type: "webrtc/offer", value: offer.sdp }));
+          } catch (_) { this._startMSE(cam, g2rPort); }
+        };
+        ws.onmessage = async (ev) => {
+          if (typeof ev.data !== "string") return;
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === "webrtc/answer") {
+            try { await pc.setRemoteDescription({ type: "answer", sdp: msg.value }); } catch (_) {}
+          } else if (msg.type === "webrtc/candidate" && msg.value) {
+            try { await pc.addIceCandidate({ candidate: msg.value, sdpMid: "0" }); } catch (_) {}
+          } else if (msg.type === "error" && !gotTrack) {
+            this._startMSE(cam, g2rPort);
+          }
+        };
+        ws.onerror = () => { if (!gotTrack) this._startMSE(cam, g2rPort); };
+        this.timer = setTimeout(() => {
+          if (!gotTrack || this.video.readyState < 2) this._startMSE(cam, g2rPort);
+        }, 3500);
+      }
+
+      _startMSE(cam, g2rPort) {
+        const MS = window.MediaSource || window.ManagedMediaSource;
+        if (!MS) { this._startHLS(cam); return; }
+        const keepKey = this.streamKey;
+        this.stop();
+        this.streamKey = keepKey;
+        this.onProtoChange("MSE");
+
+        const ms = new MS();
+        this.video.src = URL.createObjectURL(ms);
+        let sb = null;
+        const queue = [];
+        let gotData = false;
+
+        ms.addEventListener("sourceopen", () => {
+          const ws = new WebSocket(this.wsUrl(cam.stream_name, g2rPort));
+          ws.binaryType = "arraybuffer";
+          this.ws = ws;
+          ws.onopen = () => {
+            const codecs = ["avc1.640029", "avc1.64002A", "avc1.4D4029", "avc1.42E01E", "mp4a.40.2", "opus"]
+              .filter((c) => MS.isTypeSupported(`video/mp4; codecs="${c}"`)).join(",");
+            ws.send(JSON.stringify({ type: "mse", value: codecs }));
+          };
+          ws.onmessage = (ev) => {
+            if (typeof ev.data === "string") {
+              let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+              if (msg.type === "mse" && msg.value) {
+                try {
+                  sb = ms.addSourceBuffer(msg.value);
+                  sb.mode = "segments";
+                  sb.addEventListener("updateend", () => {
+                    if (queue.length > 0 && !sb.updating) {
+                      try { sb.appendBuffer(queue.shift()); } catch (_) {}
+                    }
+                    if (this.video.buffered.length > 0) {
+                      const end = this.video.buffered.end(this.video.buffered.length - 1);
+                      if (end - this.video.currentTime > 2.2) this.video.currentTime = end - 0.35;
+                    }
+                  });
+                  this.video.play().catch(() => {});
+                } catch (_) { this._startHLS(cam); }
+              }
+            } else if (sb) {
+              gotData = true;
+              clearTimeout(this.timer);
+              const buf = new Uint8Array(ev.data);
+              if (!sb.updating && queue.length === 0) {
+                try { sb.appendBuffer(buf); } catch (_) {}
+              } else if (queue.length < 25) { queue.push(buf); }
+            }
+          };
+          ws.onerror = () => { if (!gotData) this._startHLS(cam); };
+          ws.onclose = () => { if (!gotData) this._startHLS(cam); };
+        });
+        this.timer = setTimeout(() => { if (!gotData) this._startHLS(cam); }, 4500);
+      }
+
+      _startHLS(cam) {
+        const keepKey = this.streamKey;
+        this.stop();
+        this.streamKey = keepKey;
+        this.onProtoChange("HLS");
+        const src = `${cam.hls_url}?t=${Date.now()}`;
+        if (typeof Hls !== "undefined" && Hls.isSupported()) {
+          const h = new Hls({ liveSyncDurationCount: 1.5, liveMaxLatencyDurationCount: 3.5, maxBufferLength: 6, enableWorker: true });
+          this.hls = h;
+          h.loadSource(src);
+          h.attachMedia(this.video);
+          h.on(Hls.Events.MANIFEST_PARSED, () => this.video.play().catch(() => {}));
+        } else if (this.video.canPlayType("application/vnd.apple.mpegurl")) {
+          this.video.src = src;
+          this.video.play().catch(() => {});
+        }
+      }
+    }
+
+    // --- App State ---
+    let appStatus = null;
+    let layoutSize = 1; // 1, 4, 8, 16, 36, 64
+    let wallPage = 0;
+    let selectedCamId = null;
+    let preferredLiveMode = "realtime";
+    let singleViewMode = "live"; // "live" | "playback"
+    let activeClipUrl = null;
+    let selectedDate = null;
+    let recordingsData = [];
+    let tileControllers = new Map();
+    let toastTimer = null;
+
+    const singlePlayer = document.getElementById("singlePlayer");
+    const singleStage = document.getElementById("singleStage");
+    const singleCtrl = new LiveStreamController(singlePlayer, (proto) => {
+      if (singleViewMode === "live") {
+        const cam = getSelectedCamera();
+        const cname = cam ? cam.name : "Siaran Langsung";
+        document.getElementById("modeText").textContent = `${cname} · ${proto}`;
+      }
+    });
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 2800);
+    }
+
+    function getCameras() { return (appStatus && appStatus.cameras) || []; }
+    function getDiscovered() { return (appStatus && appStatus.discovered) || []; }
+    function getSelectedCamera() {
+      const cams = getCameras();
+      if (!cams.length) return null;
+      return cams.find((c) => c.id === selectedCamId) || cams[0];
+    }
+
+    // --- Layout Switching (1 / 4 / 8 / 16 / 36 / 64) ---
+    function setLayout(n, targetCamId = null) {
+      layoutSize = n;
+      wallPage = 0;
+      if (targetCamId) selectedCamId = targetCamId;
+
+      document.querySelectorAll(".grid-btn").forEach((b) => {
+        b.classList.toggle("active", parseInt(b.dataset.layout, 10) === n);
+      });
+
+      const isSingle = n === 1;
+      document.getElementById("singleWrap").classList.toggle("active", isSingle);
+      document.getElementById("wallWrap").classList.toggle("active", !isSingle);
+
+      if (isSingle) {
+        stopAllWallTiles();
+        renderSingleCamera(true);
+        refreshRecordings();
+      } else {
+        singleCtrl.stop();
+        renderWallGrid();
+      }
+    }
+
+    document.querySelectorAll(".grid-btn").forEach((b) => {
+      b.addEventListener("click", () => setLayout(parseInt(b.dataset.layout, 10)));
+    });
+    document.getElementById("backToGridBtn").addEventListener("click", () => setLayout(4));
+
+    function stopAllWallTiles() {
+      for (const ctrl of tileControllers.values()) ctrl.stop();
+      tileControllers.clear();
+    }
+
+    function renderWallGrid() {
+      const grid = document.getElementById("camGrid");
+      grid.className = `cam-grid g-${layoutSize}`;
+      stopAllWallTiles();
+      grid.innerHTML = "";
+
+      const cams = getCameras();
+      const disc = getDiscovered();
+      const items = [
+        ...cams.map((c) => ({ kind: "cam", data: c })),
+        ...disc.map((d) => ({ kind: "discovered", data: d })),
+      ];
+
+      const totalPages = Math.max(1, Math.ceil(items.length / layoutSize));
+      if (wallPage >= totalPages) wallPage = totalPages - 1;
+      const pager = document.getElementById("wallPager");
+      pager.style.display = totalPages > 1 ? "flex" : "none";
+      document.getElementById("pageLabel").textContent = `Hal ${wallPage + 1}/${totalPages}`;
+
+      const slice = items.slice(wallPage * layoutSize, (wallPage + 1) * layoutSize);
+      const g2rPort = (appStatus && appStatus.go2rtc_port) || 1984;
+
+      for (let i = 0; i < layoutSize; i++) {
+        const entry = slice[i];
+        const chNum = String(wallPage * layoutSize + i + 1).padStart(2, "0");
+
+        if (!entry) {
+          const slot = document.createElement("div");
+          slot.className = "cam-tile empty-slot";
+          slot.innerHTML = `<span class="slot-ch">CH ${chNum}</span><span class="slot-add">+ Tambah Kamera</span>`;
+          slot.addEventListener("click", () => openCamModal(null));
+          grid.appendChild(slot);
+          continue;
+        }
+
+        if (entry.kind === "discovered") {
+          const d = entry.data;
+          const tile = document.createElement("div");
+          tile.className = "cam-tile discovered-slot";
+          tile.innerHTML = `
+            <div style="font-size:12px;font-weight:700;color:#7dd3fc">Kamera Baru Terdeteksi</div>
+            <div style="font-family:var(--font-mono);font-size:11px;color:var(--muted)">${d.ip}:${d.port} (${d.type.toUpperCase()})</div>
+            <button type="button" class="btn-primary" style="padding:5px 11px;font-size:11px">Hubungkan</button>
+          `;
+          tile.addEventListener("click", () => openCamModal(null, d));
+          grid.appendChild(tile);
+          continue;
+        }
+
+        const cam = entry.data;
+        const tile = document.createElement("div");
+        tile.className = "cam-tile";
+        tile.title = `${cam.name} — Klik 2× untuk layar tunggal`;
+
+        const vid = document.createElement("video");
+        vid.playsInline = true;
+        vid.autoplay = true;
+        vid.muted = true;
+        tile.appendChild(vid);
+
+        const top = document.createElement("div");
+        top.className = "tile-top";
+        top.innerHTML = `
+          <span class="tile-name ${cam.stream_live ? "online" : "offline"}">
+            <span class="dot ${cam.stream_live ? "pulse" : ""}"></span>
+            <span>${cam.name}</span>
+          </span>
+        `;
+
+        const acts = document.createElement("div");
+        acts.className = "tile-actions";
+
+        const muteBtn = document.createElement("button");
+        muteBtn.type = "button";
+        muteBtn.className = "tile-icon";
+        muteBtn.title = "Suara";
+        muteBtn.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+        muteBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          vid.muted = !vid.muted;
+          showToast(`${cam.name}: ${vid.muted ? "Suara bisu" : "Suara aktif"}`);
+        });
+
+        const zoomBtn = document.createElement("button");
+        zoomBtn.type = "button";
+        zoomBtn.className = "tile-icon";
+        zoomBtn.title = "Single View";
+        zoomBtn.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>';
+        zoomBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          setLayout(1, cam.id);
+        });
+
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "tile-icon";
+        editBtn.title = "Edit kamera";
+        editBtn.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>';
+        editBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openCamModal(cam);
+        });
+
+        acts.appendChild(muteBtn);
+        acts.appendChild(zoomBtn);
+        acts.appendChild(editBtn);
+        top.appendChild(acts);
+        tile.appendChild(top);
+
+        const bottom = document.createElement("div");
+        bottom.className = "tile-bottom";
+        bottom.innerHTML = `<span class="tile-tag">CH ${chNum} · ${cam.ip}</span><span class="tile-tag">${cam.recording_active ? "REC" : "IDLE"}</span>`;
+        tile.appendChild(bottom);
+
+        // Double-click (desktop) & double-tap (mobile) -> Single View for this camera!
+        tile.addEventListener("dblclick", () => setLayout(1, cam.id));
+        let lastTap = 0;
+        tile.addEventListener("touchend", () => {
+          const now = Date.now();
+          if (now - lastTap < 320) setLayout(1, cam.id);
+          lastTap = now;
+        });
+
+        grid.appendChild(tile);
+
+        if (cam.stream_live) {
+          const ctrl = new LiveStreamController(vid);
+          tileControllers.set(cam.id, ctrl);
+          ctrl.start(cam, g2rPort, preferredLiveMode);
+        }
+      }
+    }
+
+    document.getElementById("prevPageBtn").addEventListener("click", () => {
+      if (wallPage > 0) { wallPage--; renderWallGrid(); }
+    });
+    document.getElementById("nextPageBtn").addEventListener("click", () => {
+      wallPage++; renderWallGrid();
+    });
+
+    // --- Single View & Fullscreen FAB PTZ ---
+    function renderSingleCamera(forceStream = false) {
+      const cams = getCameras();
+      const sel = document.getElementById("singleCamSelect");
+      const cur = getSelectedCamera();
+      selectedCamId = cur ? cur.id : null;
+
+      sel.innerHTML = "";
+      if (!cams.length) {
+        const opt = document.createElement("option");
+        opt.textContent = "Belum ada kamera — klik Tambah";
+        sel.appendChild(opt);
+        singleCtrl.stop();
+        document.getElementById("videoPlaceholder").classList.remove("hidden");
+        document.getElementById("placeholderTitle").textContent = "Belum ada kamera terdaftar";
+        document.getElementById("placeholderDesc").textContent = "Klik 'Scan Kamera' atau 'Tambah' di bagian atas untuk menambahkan kamera.";
+        return;
+      }
+
+      for (const c of cams) {
+        const opt = document.createElement("option");
+        opt.value = c.id;
+        opt.textContent = `${c.name} (${c.stream_live ? "Aktif" : "Offline"})`;
+        if (c.id === selectedCamId) opt.selected = true;
+        sel.appendChild(opt);
+      }
+
+      document.getElementById("archiveTitle").textContent = `Arsip · ${cur.name}`;
+      document.getElementById("fabPtzWrap").style.display = cur.type === "v380" ? "flex" : "none";
+
+      if (singleViewMode !== "live") return;
+
+      const ph = document.getElementById("videoPlaceholder");
+      if (!cur.stream_live) {
+        singleCtrl.stop();
+        ph.classList.remove("hidden");
+        document.getElementById("placeholderTitle").textContent = !cur.configured
+          ? `${cur.name} — Password belum diisi`
+          : (cur.decoder_status && cur.decoder_status.startsWith("auth_")
+              ? `${cur.name} — Login ditolak kamera`
+              : `Menghubungkan ${cur.name}...`);
+        document.getElementById("placeholderDesc").textContent = "Klik 'Edit Kamera Ini' jika perlu memperbarui kredensial.";
+        return;
+      }
+
+      const g2rPort = (appStatus && appStatus.go2rtc_port) || 1984;
+      if (forceStream || singleCtrl.streamKey !== `${cur.id}|${preferredLiveMode}`) {
+        singleCtrl.start(cur, g2rPort, preferredLiveMode);
+      }
+    }
+
+    document.getElementById("singleCamSelect").addEventListener("change", (e) => {
+      selectedCamId = e.target.value;
+      singleViewMode = "live";
+      activeClipUrl = null;
+      document.getElementById("backLiveBtn").classList.remove("visible");
+      document.getElementById("modeBadge").className = "mode-badge live";
+      renderSingleCamera(true);
+      refreshRecordings();
+    });
+
+    document.getElementById("editCurrentCamBtn").addEventListener("click", () => {
+      openCamModal(getSelectedCamera());
+    });
+
+    singlePlayer.addEventListener("playing", () => {
+      document.getElementById("videoPlaceholder").classList.add("hidden");
+    });
+
+    // Sound Controls
+    function updateSoundUI() {
+      const muted = singlePlayer.muted || singlePlayer.volume === 0;
+      const btn = document.getElementById("soundBtn");
+      btn.classList.toggle("active", !muted);
+      document.getElementById("soundLabel").textContent = muted ? "Aktifkan Suara" : "Suara Aktif";
+      document.getElementById("soundIcon").innerHTML = muted
+        ? '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>'
+        : '<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>';
+    }
+
+    document.getElementById("soundBtn").addEventListener("click", () => {
+      if (singlePlayer.muted || singlePlayer.volume === 0) {
+        singlePlayer.muted = false;
+        if (singlePlayer.volume === 0) { singlePlayer.volume = 0.9; document.getElementById("volumeSlider").value = "0.9"; }
+        singlePlayer.play().catch(() => {});
+        showToast("Suara kamera diaktifkan");
+      } else {
+        singlePlayer.muted = true;
+        showToast("Suara dibisukan");
+      }
+      updateSoundUI();
+    });
+
+    document.getElementById("volumeSlider").addEventListener("input", (e) => {
+      const v = parseFloat(e.target.value);
+      singlePlayer.volume = v;
+      singlePlayer.muted = v === 0;
+      updateSoundUI();
+    });
+    singlePlayer.addEventListener("volumechange", updateSoundUI);
+
+    document.getElementById("btnStreamRealtime").addEventListener("click", () => {
+      preferredLiveMode = "realtime";
+      document.getElementById("btnStreamRealtime").classList.add("active");
+      document.getElementById("btnStreamHls").classList.remove("active");
+      singleViewMode = "live";
+      renderSingleCamera(true);
+      showToast("Mode siaran: Realtime (WebRTC/MSE)");
+    });
+    document.getElementById("btnStreamHls").addEventListener("click", () => {
+      preferredLiveMode = "hls";
+      document.getElementById("btnStreamHls").classList.add("active");
+      document.getElementById("btnStreamRealtime").classList.remove("active");
+      singleViewMode = "live";
+      renderSingleCamera(true);
+      showToast("Mode siaran: HLS");
+    });
+
+    document.getElementById("reloadLiveBtn").addEventListener("click", () => {
+      singleViewMode = "live";
+      activeClipUrl = null;
+      document.getElementById("backLiveBtn").classList.remove("visible");
+      document.getElementById("modeBadge").className = "mode-badge live";
+      singleCtrl.stop();
+      renderSingleCamera(true);
+      showToast("Memuat ulang siaran...");
+    });
+    document.getElementById("backLiveBtn").addEventListener("click", () => {
+      document.getElementById("reloadLiveBtn").click();
+    });
+
+    // Fullscreen wrapper (keeps FAB PTZ controls visible inside fullscreen!)
+    function toggleFullscreen() {
+      if (document.fullscreenElement || document.webkitFullscreenElement) {
+        if (document.exitFullscreen) document.exitFullscreen();
+        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      } else {
+        if (singleStage.requestFullscreen) singleStage.requestFullscreen();
+        else if (singleStage.webkitRequestFullscreen) singleStage.webkitRequestFullscreen();
+        else if (singlePlayer.webkitEnterFullscreen) singlePlayer.webkitEnterFullscreen();
+      }
+    }
+    document.getElementById("fullscreenBtn").addEventListener("click", toggleFullscreen);
+    document.getElementById("fabExitFsBtn").addEventListener("click", toggleFullscreen);
+
+    document.addEventListener("fullscreenchange", () => {
+      const inFs = Boolean(document.fullscreenElement);
+      document.getElementById("fabExitFsBtn").style.display = inFs ? "inline-block" : "none";
+    });
+
+    // FAB Toggle
+    const fabTrigger = document.getElementById("fabTrigger");
+    const fabPanel = document.getElementById("fabPanel");
+    fabTrigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = fabPanel.classList.toggle("open");
+      fabTrigger.classList.toggle("open", open);
+    });
+
+    // Snapshot
+    document.getElementById("snapshotBtn").addEventListener("click", () => {
+      if (singlePlayer.videoWidth > 0 && singlePlayer.videoHeight > 0) {
+        const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+        const canvas = document.createElement("canvas");
+        canvas.width = singlePlayer.videoWidth;
+        canvas.height = singlePlayer.videoHeight;
+        canvas.getContext("2d").drawImage(singlePlayer, 0, 0);
+        const a = document.createElement("a");
+        a.href = canvas.toDataURL("image/jpeg", 0.92);
+        a.download = `rumahcam_${selectedCamId || "cam"}_${ts}.jpg`;
+        a.click();
+        showToast("Foto berhasil disimpan");
+      } else {
+        showToast("Tunggu video tampil sebelum mengambil foto");
+      }
+    });
+
+    // PTZ / Light / Image / Siren Controls
+    async function sendCamControl(kind, action, label) {
+      const cam = getSelectedCamera();
+      if (!cam) return;
+      try {
+        const resp = await fetch(`/api/cameras/${cam.id}/${kind}/${action}`, { method: "POST" });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok) { showToast(data.error || "Perintah gagal dikirim"); return; }
+        showToast(label);
+      } catch (_) { showToast("Gagal terhubung ke server"); }
+    }
+
+    document.querySelectorAll("[data-ptz]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const dir = btn.dataset.ptz;
+        const map = { left: "Geser kiri", right: "Geser kanan", up: "Geser atas", down: "Geser bawah", stop: "Berhenti" };
+        sendCamControl("ptz", dir, `Kamera: ${map[dir]}`);
+      });
+    });
+    document.querySelectorAll("[data-light]").forEach((btn) => {
+      btn.addEventListener("click", () => sendCamControl("light", btn.dataset.light, `Lampu: ${btn.dataset.light.toUpperCase()}`));
+    });
+    document.querySelectorAll("[data-image]").forEach((btn) => {
+      btn.addEventListener("click", () => sendCamControl("image", btn.dataset.image, `Tampilan: ${btn.dataset.image.toUpperCase()}`));
+    });
+    document.querySelectorAll("[data-siren]").forEach((btn) => {
+      btn.addEventListener("click", () => sendCamControl("siren", btn.dataset.siren, btn.dataset.siren === "on" ? "Sirene kamera dibunyikan (10 detik)" : "Sirene dimatikan"));
+    });
+
+    // --- Recordings ---
+    function playClip(clip) {
+      singleCtrl.stop();
+      singleViewMode = "playback";
+      activeClipUrl = clip.play_url;
+      document.getElementById("modeBadge").className = "mode-badge playback";
+      document.getElementById("modeText").textContent = `Rekaman · ${clip.date} ${clip.time_label}`;
+      document.getElementById("backLiveBtn").classList.add("visible");
+      document.getElementById("videoPlaceholder").classList.add("hidden");
+
+      singlePlayer.preload = "auto";
+      singlePlayer.src = clip.play_url;
+      singlePlayer.load();
+      singlePlayer.play().catch(() => {});
+      renderClipList();
+      showToast(`Memutar rekaman ${clip.time_label}`);
+    }
+
+    function formatDateLabel(dateStr) {
+      const today = new Date();
+      const pad = (n) => String(n).padStart(2, "0");
+      const toIso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      const yest = new Date(today.getTime() - 86400000);
+      if (dateStr === toIso(today)) return "Hari ini";
+      if (dateStr === toIso(yest)) return "Kemarin";
+      const [, m, d] = dateStr.split("-");
+      const months = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "Sep", "Okt", "Nov", "Des"];
+      return `${parseInt(d, 10)} ${months[parseInt(m, 10) - 1] || m}`;
+    }
+
+    function renderDateTabs() {
+      const wrap = document.getElementById("dateTabs");
+      wrap.innerHTML = "";
+      if (!recordingsData.length) return;
+      if (!selectedDate || !recordingsData.some((d) => d.date === selectedDate)) selectedDate = recordingsData[0].date;
+      for (const entry of recordingsData) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.className = "date-tab" + (entry.date === selectedDate ? " active" : "");
+        b.textContent = `${formatDateLabel(entry.date)} (${entry.count})`;
+        b.addEventListener("click", () => { selectedDate = entry.date; renderDateTabs(); renderClipList(); });
+        wrap.appendChild(b);
+      }
+    }
+
+    function renderClipList() {
+      const list = document.getElementById("clipList");
+      if (!recordingsData.length) {
+        list.innerHTML = '<div class="empty-state">Belum ada arsip rekaman untuk kamera ini.<br>Rekaman MP4 otomatis dibagi tiap 15 menit saat aktif.</div>';
+        return;
+      }
+      const group = recordingsData.find((d) => d.date === selectedDate) || recordingsData[0];
+      list.innerHTML = "";
+      for (const clip of group.clips) {
+        const row = document.createElement("div");
+        row.className = "clip-item" + (activeClipUrl === clip.play_url ? " playing" : "");
+
+        const info = document.createElement("div");
+        info.className = "clip-info";
+        info.addEventListener("click", () => playClip(clip));
+        info.innerHTML = `
+          <div class="clip-time">${clip.time_label}${clip.recording ? '<span class="rec-tag">Merekam</span>' : ''}</div>
+          <div class="clip-meta">${clip.size_mb.toFixed(1)} MB · MP4</div>
+        `;
+
+        const acts = document.createElement("div");
+        acts.className = "clip-actions";
+        const playBtn = document.createElement("button");
+        playBtn.type = "button";
+        playBtn.className = "clip-btn";
+        playBtn.textContent = activeClipUrl === clip.play_url ? "Diputar" : "Putar";
+        playBtn.addEventListener("click", () => playClip(clip));
+
+        const dl = document.createElement("a");
+        dl.className = "clip-btn";
+        dl.href = clip.download_url;
+        dl.download = clip.name;
+        dl.title = "Unduh MP4";
+        dl.innerHTML = '<svg class="ico" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+
+        acts.appendChild(playBtn);
+        acts.appendChild(dl);
+        row.appendChild(info);
+        row.appendChild(acts);
+        list.appendChild(row);
+      }
+    }
+
+    // --- Add / Edit Camera Modal ---
+    const camModal = document.getElementById("camModal");
+    const cType = document.getElementById("cType");
+
+    function toggleCamTypeFields() {
+      const isV380 = cType.value === "v380";
+      document.querySelectorAll(".v380-only").forEach((el) => { el.style.display = isV380 ? "flex" : "none"; });
+      document.querySelectorAll(".rtsp-only").forEach((el) => { el.style.display = isV380 ? "none" : "flex"; });
+    }
+    cType.addEventListener("change", toggleCamTypeFields);
+
+    function openCamModal(existingCam = null, prefillDiscovered = null) {
+      const err = document.getElementById("camErrBox");
+      err.style.display = "none";
+      const isEdit = Boolean(existingCam);
+      document.getElementById("camModalTitle").textContent = isEdit ? `Edit Kamera — ${existingCam.name}` : "Tambah Kamera Baru";
+      document.getElementById("cEditId").value = isEdit ? existingCam.id : "";
+      document.getElementById("deleteCamBtn").style.display = isEdit ? "inline-flex" : "none";
+      document.getElementById("camPinField").style.display = (appStatus && appStatus.has_admin_pin) ? "flex" : "none";
+      document.getElementById("cPin").value = "";
+
+      if (isEdit) {
+        cType.value = existingCam.type || "v380";
+        document.getElementById("cName").value = existingCam.name || "";
+        document.getElementById("cIp").value = existingCam.ip || "";
+        document.getElementById("cDevId").value = existingCam.device_id || "";
+        document.getElementById("cUser").value = existingCam.username || "";
+        document.getElementById("cPass").value = "";
+        document.getElementById("cPass").placeholder = existingCam.has_password ? "Tersimpan (isi untuk mengganti)" : "Wajib isi password kamera";
+        document.getElementById("cRtsp").value = "";
+        document.getElementById("cRecord").checked = existingCam.record_24x7 !== false;
+      } else if (prefillDiscovered) {
+        cType.value = prefillDiscovered.type || "v380";
+        document.getElementById("cName").value = `Kamera ${prefillDiscovered.ip.split(".").pop()}`;
+        document.getElementById("cIp").value = prefillDiscovered.ip || "";
+        document.getElementById("cDevId").value = prefillDiscovered.device_id || "";
+        document.getElementById("cUser").value = prefillDiscovered.device_id || "admin";
+        document.getElementById("cPass").value = "";
+        document.getElementById("cRtsp").value = prefillDiscovered.type === "rtsp" ? `rtsp://admin:password@${prefillDiscovered.ip}:554/stream1` : "";
+        document.getElementById("cRecord").checked = true;
+      } else {
+        cType.value = "v380";
+        document.getElementById("cName").value = "";
+        document.getElementById("cIp").value = "";
+        document.getElementById("cDevId").value = "";
+        document.getElementById("cUser").value = "";
+        document.getElementById("cPass").value = "";
+        document.getElementById("cRtsp").value = "";
+        document.getElementById("cRecord").checked = true;
+      }
+      toggleCamTypeFields();
+      camModal.classList.add("open");
+    }
+
+    function closeCamModal() { camModal.classList.remove("open"); }
+    document.getElementById("addCamBtn").addEventListener("click", () => openCamModal(null));
+    document.getElementById("closeCamModalBtn").addEventListener("click", closeCamModal);
+    document.getElementById("cancelCamModalBtn").addEventListener("click", closeCamModal);
+    camModal.addEventListener("click", (e) => { if (e.target === camModal) closeCamModal(); });
+
+    document.getElementById("camForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("camErrBox");
+      err.style.display = "none";
+      const editId = document.getElementById("cEditId").value;
+      const body = {
+        name: document.getElementById("cName").value.trim(),
+        type: cType.value,
+        ip: document.getElementById("cIp").value.trim(),
+        device_id: document.getElementById("cDevId").value.trim(),
+        username: document.getElementById("cUser").value.trim(),
+        password: document.getElementById("cPass").value,
+        rtsp_url: document.getElementById("cRtsp").value.trim(),
+        record_24x7: document.getElementById("cRecord").checked,
+        admin_pin: document.getElementById("cPin").value,
+      };
+      const url = editId ? `/api/cameras/${editId}` : "/api/cameras";
+      const method = editId ? "PUT" : "POST";
+      try {
+        const resp = await fetch(url, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) {
+          err.textContent = data.error || data.message || "Gagal menyimpan kamera";
+          err.style.display = "block";
+          return;
+        }
+        closeCamModal();
+        showToast(data.message || "Kamera disimpan");
+        if (data.camera && !editId) selectedCamId = data.camera.id;
+        await refreshStatus(true);
+      } catch (_) {
+        err.textContent = "Gagal menghubungi server";
+        err.style.display = "block";
+      }
+    });
+
+    document.getElementById("deleteCamBtn").addEventListener("click", async () => {
+      const editId = document.getElementById("cEditId").value;
+      if (!editId || !confirm("Hapus kamera ini dari daftar? (Arsip rekaman di disk tetap aman)")) return;
+      try {
+        const resp = await fetch(`/api/cameras/${editId}`, {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ admin_pin: document.getElementById("cPin").value }),
+        });
+        const data = await resp.json().catch(() => ({}));
+        if (!resp.ok || !data.ok) { showToast(data.error || "Gagal menghapus kamera"); return; }
+        closeCamModal();
+        showToast(data.message);
+        selectedCamId = null;
+        await refreshStatus(true);
+      } catch (_) { showToast("Gagal menghubungi server"); }
+    });
+
+    // --- Global Settings Modal ---
+    const globalModal = document.getElementById("globalModal");
+    async function openGlobalModal() {
+      document.getElementById("globalErrBox").style.display = "none";
+      try {
+        const resp = await fetch("/api/settings", { cache: "no-store" });
+        if (resp.ok) {
+          const s = await resp.json();
+          document.getElementById("infoLanUrl").textContent = s.lan_url || "-";
+          document.getElementById("infoTsUrl").textContent = s.tailscale_url || "-";
+          document.getElementById("gTgNotify").checked = s.telegram_notify !== false;
+          document.getElementById("gSubnet").value = s.lan_subnet || "192.168.1.0/24";
+          document.getElementById("gCurPinWrap").style.display = s.has_admin_pin ? "flex" : "none";
+          document.getElementById("gCurPin").value = "";
+          document.getElementById("gNewPin").value = "";
+        }
+      } catch (_) {}
+      globalModal.classList.add("open");
+    }
+    function closeGlobalModal() { globalModal.classList.remove("open"); }
+    document.getElementById("openGlobalBtn").addEventListener("click", openGlobalModal);
+    document.getElementById("closeGlobalBtn").addEventListener("click", closeGlobalModal);
+    document.getElementById("cancelGlobalBtn").addEventListener("click", closeGlobalModal);
+    globalModal.addEventListener("click", (e) => { if (e.target === globalModal) closeGlobalModal(); });
+
+    document.getElementById("testTgBtn").addEventListener("click", async () => {
+      try {
+        const resp = await fetch("/api/telegram/test", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ admin_pin: document.getElementById("gCurPin").value }),
+        });
+        const d = await resp.json().catch(() => ({}));
+        showToast(d.message || d.error || "Tes Telegram selesai");
+      } catch (_) { showToast("Gagal menghubungi server"); }
+    });
+
+    document.getElementById("globalForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const err = document.getElementById("globalErrBox");
+      err.style.display = "none";
+      const body = {
+        telegram_notify: document.getElementById("gTgNotify").checked,
+        lan_subnet: document.getElementById("gSubnet").value.trim(),
+        admin_pin: document.getElementById("gCurPin").value,
+      };
+      const np = document.getElementById("gNewPin").value.trim();
+      if (np !== "") body.new_admin_pin = np;
+      try {
+        const resp = await fetch("/api/settings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+        const d = await resp.json().catch(() => ({}));
+        if (!resp.ok || !d.ok) { err.textContent = d.error || d.message || "Gagal menyimpan"; err.style.display = "block"; return; }
+        closeGlobalModal();
+        showToast(d.message || "Pengaturan disimpan");
+        refreshStatus();
+      } catch (_) { err.textContent = "Gagal menghubungi server"; err.style.display = "block"; }
+    });
+
+    // --- Auto-Discovery Scan ---
+    document.getElementById("scanBtn").addEventListener("click", async () => {
+      showToast("Memindai kamera baru di jaringan rumah...");
+      try {
+        const resp = await fetch("/api/discover", { method: "POST" });
+        const d = await resp.json().catch(() => ({}));
+        if (d.count > 0) {
+          showToast(`Ditemukan ${d.count} kamera baru!`);
+        } else {
+          showToast("Scan selesai — tidak ada kamera baru selain yang sudah terdaftar.");
+        }
+        await refreshStatus(true);
+      } catch (_) { showToast("Gagal memindai jaringan"); }
+    });
+
+    function renderDiscoveredBanner() {
+      const disc = getDiscovered();
+      const strip = document.getElementById("discoverStrip");
+      const chips = document.getElementById("discoverChips");
+      strip.classList.toggle("visible", disc.length > 0);
+      chips.innerHTML = "";
+      for (const d of disc) {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn-primary";
+        btn.style.padding = "6px 12px";
+        btn.style.fontSize = "12px";
+        btn.textContent = `+ ${d.ip} (${d.type.toUpperCase()})`;
+        btn.addEventListener("click", () => openCamModal(null, d));
+        chips.appendChild(btn);
+      }
+    }
+
+    // --- Status & Recordings Polling ---
+    let lastCamSignature = "";
+
+    async function refreshStatus(forceRebuild = false) {
+      try {
+        const resp = await fetch("/api/status", { cache: "no-store" });
+        if (!resp.ok) return;
+        const st = await resp.json();
+        appStatus = st;
+
+        document.getElementById("clockPill").textContent = st.server_time || "";
+        document.getElementById("topSub").textContent = `${st.total_cameras} Kamera · Retensi ${st.retention_days} hari`;
+        const pill = document.getElementById("camCountPill");
+        pill.className = "pill " + (st.active_cameras > 0 ? "live" : "warn");
+        pill.innerHTML = `<span class="dot ${st.active_cameras > 0 ? "pulse" : ""}"></span> ${st.active_cameras}/${st.total_cameras} Aktif`;
+
+        const pct = Math.min(100, Math.round((st.disk_used_gb / Math.max(1, st.disk_max_gb)) * 100));
+        document.getElementById("storageText").textContent = `${st.disk_used_gb} GB / ${st.disk_max_gb} GB`;
+        document.getElementById("storageFill").style.width = `${pct}%`;
+
+        renderDiscoveredBanner();
+
+        const sig = JSON.stringify((st.cameras || []).map((c) => `${c.id}:${c.name}:${c.stream_live}`)) + "|" + (st.discovered || []).length;
+        if (layoutSize === 1) {
+          renderSingleCamera(forceRebuild);
+        } else if (forceRebuild || sig !== lastCamSignature) {
+          renderWallGrid();
+        }
+        lastCamSignature = sig;
+      } catch (_) {}
+    }
+
+    async function refreshRecordings() {
+      try {
+        const cam = getSelectedCamera();
+        const qs = cam ? `?camera_id=${encodeURIComponent(cam.id)}` : "";
+        const resp = await fetch(`/api/recordings${qs}`, { cache: "no-store" });
+        if (!resp.ok) return;
+        const data = await resp.json();
+        recordingsData = data.dates || [];
+        renderDateTabs();
+        renderClipList();
+      } catch (_) {}
+    }
+
+    updateSoundUI();
+    refreshStatus(true).then(() => refreshRecordings());
+    setInterval(() => refreshStatus(false), 6000);
+    setInterval(refreshRecordings, 20000);
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+RUN apt-get update -qq && apt-get install -y --no-install-recommends git patch && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+ARG V380_DECODER_REPO=https://github.com/PyanSofyan/V380Decoder.git
+ARG V380_DECODER_REF=0eb97f3
+RUN git clone --depth 1 "${V380_DECODER_REPO}" . \
+    && (git fetch --depth 1 origin "${V380_DECODER_REF}" && git checkout "${V380_DECODER_REF}" || true)
+COPY patches/v31-stream.patch /tmp/v31-stream.patch
+RUN patch -p1 < /tmp/v31-stream.patch
+RUN dotnet restore && dotnet publish V380Decoder.csproj -c Release -o /app
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
+RUN apt-get update -qq && apt-get install -y --no-install-recommends procps && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /app .
+EXPOSE 8554/tcp 8080/tcp
+ENTRYPOINT ["./V380Decoder"]

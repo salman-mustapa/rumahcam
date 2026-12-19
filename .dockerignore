@@ -1,0 +1,8 @@
+.env
+config/
+recordings/
+v380-decoder/
+__pycache__/
+*.pyc
+test_portal.py
+README.md
