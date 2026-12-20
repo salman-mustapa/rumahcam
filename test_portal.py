@@ -155,6 +155,28 @@ class TestRumahCamVMS(unittest.TestCase):
             ok_short, _ = server.change_onvif_camera_password("cam1", 80, "admin", "12", config_dir=cdir)
             self.assertFalse(ok_short)
 
+    def test_v380_ima_adpcm_and_tls_cert(self):
+        import struct
+        import v380_talk
+
+        enc = v380_talk.ImaAdpcmEncoder()
+        # Full 505-sample (1010-byte) block -> exact 256-byte IMA-ADPCM block
+        pcm = struct.pack("<505h", *[int(12000 * ((i % 16) - 8) / 8) for i in range(505)])
+        blk = enc.encode_block(pcm)
+        self.assertEqual(len(blk), 256)
+        self.assertEqual(blk[3], 0)
+        # Short trailing block must pad cleanly to 256 bytes
+        short_blk = enc.encode_block(b"\x00\x00" * 10)
+        self.assertEqual(len(short_blk), 256)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cdir = Path(tmp)
+            tls = server.ensure_tls_cert(cdir)
+            self.assertIsNotNone(tls)
+            crt, key = tls
+            self.assertTrue(crt.is_file() and key.is_file())
+            self.assertEqual(key.stat().st_mode & 0o777, 0o600)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

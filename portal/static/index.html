@@ -651,10 +651,11 @@
               <span id="soundLabel">Aktifkan Suara</span>
             </button>
             <input type="range" id="volumeSlider" min="0" max="1" step="0.05" value="0.9" title="Volume suara">
-            <button type="button" class="btn btn-mic" id="micBtn" data-mic-toggle="1" title="Suara 2-arah: bicara ke speaker kamera (khusus kamera RTSP/ONVIF over HTTPS)">
+            <button type="button" class="btn btn-mic" id="micBtn" data-mic-toggle="1" title="Suara 2-arah: bicara ke speaker kamera (V380 & RTSP/ONVIF over HTTPS)">
               <svg class="ico" viewBox="0 0 24 24"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
               <span id="micLabel">Bicara</span>
             </button>
+            <a class="btn" id="httpsSwitchBtn" href="#" style="display:none;text-decoration:none;border-color:rgba(16,185,129,.45);color:#34d399" title="Buka mode HTTPS agar browser mengizinkan akses mikrofon">🔒 HTTPS (Mic)</a>
             <div class="seg-group" title="Zoom digital (scroll mouse / cubit layar / geser untuk pan)">
               <button type="button" class="seg-btn" data-zoom="out" title="Perkecil">−</button>
               <button type="button" class="seg-btn active" data-zoom="reset" id="barZoomVal" title="Reset 1.0x">1.0×</button>
@@ -702,6 +703,7 @@
         </div>
         <div class="control-section">
           <span class="control-label">Speaker</span>
+          <button type="button" class="btn" id="talkTestBtn" title="Kirim nada uji singkat ke speaker kamera V380">Tes Speaker</button>
           <button type="button" class="btn btn-danger" data-siren="on" title="Bunyikan alarm sirene di speaker kamera (10 detik)">Sirene 10d</button>
           <button type="button" class="btn" data-siren="off">Matikan</button>
         </div>
@@ -906,8 +908,10 @@
       }
 
       wsUrl(streamName, g2rPort) {
-        const proto = location.protocol === "https:" ? "wss:" : "ws:";
-        return `${proto}//${location.hostname}:${g2rPort || 1984}/api/ws?src=${encodeURIComponent(streamName)}`;
+        if (location.protocol === "https:") {
+          return `wss://${location.host}/api/ws?src=${encodeURIComponent(streamName)}`;
+        }
+        return `ws://${location.hostname}:${g2rPort || 1984}/api/ws?src=${encodeURIComponent(streamName)}`;
       }
 
       start(cam, g2rPort, mode = "realtime", micStream = null) {
@@ -1437,44 +1441,184 @@
     }, { passive: false });
     singleStage.addEventListener("touchend", () => { isDragging = false; pinchStartDist = 0; });
 
-    // --- Two-Way Audio (Mic -> Camera Speaker via WebRTC Backchannel for RTSP/ONVIF) ---
+    // --- Two-Way Audio (V380 Talkback Push-to-Talk + RTSP/ONVIF WebRTC Backchannel) ---
     let activeMicStream = null;
+    let v380MediaRecorder = null;
+    let v380AudioChunks = [];
+    let v380RecTimer = null;
+    let v380RecSeconds = 0;
+    let v380Sending = false;
+
+    function getHttpsUrl() {
+      const hp = (appStatus && appStatus.https_port) ? appStatus.https_port : 8443;
+      return `https://${location.hostname}:${hp}${location.pathname}`;
+    }
+
+    function updateHttpsSwitchUI() {
+      const el = document.getElementById("httpsSwitchBtn");
+      if (!el) return;
+      const isSecure = window.isSecureContext || location.protocol === "https:" || location.hostname === "localhost" || location.hostname === "127.0.0.1";
+      const hp = (appStatus && appStatus.https_port) ? appStatus.https_port : 8443;
+      if (!isSecure && hp > 0) {
+        el.href = getHttpsUrl();
+        el.style.display = "inline-flex";
+      } else {
+        el.style.display = "none";
+      }
+    }
 
     function updateMicUI() {
-      const on = Boolean(activeMicStream);
-      document.getElementById("micBtn").classList.toggle("active", on);
-      document.getElementById("micLabel").textContent = on ? "Mikrofon Aktif" : "Bicara";
+      const isV380Rec = Boolean(v380MediaRecorder && v380MediaRecorder.state === "recording");
+      const on = Boolean(activeMicStream) || isV380Rec;
+      const btn = document.getElementById("micBtn");
+      const lbl = document.getElementById("micLabel");
+      btn.classList.toggle("active", on);
+      btn.disabled = v380Sending;
+      if (v380Sending) {
+        lbl.textContent = "Mengirim…";
+      } else if (isV380Rec) {
+        lbl.textContent = `Kirim Suara (${v380RecSeconds}d)`;
+      } else if (on) {
+        lbl.textContent = "Mikrofon Aktif";
+      } else {
+        lbl.textContent = "Bicara";
+      }
       document.querySelectorAll("[data-mic-toggle]").forEach((el) => {
         if (el.id !== "micBtn") {
           el.classList.toggle("active", on);
-          el.textContent = on ? "Stop Mic" : "Bicara";
+          el.disabled = v380Sending;
+          el.textContent = v380Sending ? "Mengirim…" : (isV380Rec ? `Kirim (${v380RecSeconds}d)` : (on ? "Stop Mic" : "Bicara"));
         }
       });
     }
 
     function stopTwoWayMic(silent = false) {
-      if (!activeMicStream) return;
-      for (const t of activeMicStream.getTracks()) t.stop();
-      activeMicStream = null;
+      if (v380RecTimer) { clearInterval(v380RecTimer); v380RecTimer = null; }
+      if (v380MediaRecorder && v380MediaRecorder.state === "recording") {
+        if (silent) {
+          v380MediaRecorder.onstop = null;
+          try { v380MediaRecorder.stop(); } catch (_) {}
+          v380MediaRecorder = null;
+        } else {
+          try { v380MediaRecorder.stop(); } catch (_) {}
+          return;
+        }
+      }
+      if (activeMicStream) {
+        for (const t of activeMicStream.getTracks()) t.stop();
+        activeMicStream = null;
+        updateMicUI();
+        if (!silent) {
+          showToast("Mikrofon 2-arah dimatikan");
+          renderSingleCamera(true);
+        }
+      } else {
+        updateMicUI();
+      }
+    }
+
+    async function sendV380TalkBlob(cam, blob) {
+      if (!blob || blob.size < 256) {
+        showToast("Rekaman suara terlalu singkat.");
+        return;
+      }
+      v380Sending = true;
       updateMicUI();
-      if (!silent) {
-        showToast("Mikrofon 2-arah dimatikan");
-        renderSingleCamera(true);
+      showToast("Mengirim suara ke speaker CCTV…");
+      try {
+        const res = await fetch(`/api/cameras/${encodeURIComponent(cam.id)}/talk`, {
+          method: "POST",
+          headers: { "Content-Type": blob.type || "audio/webm" },
+          body: blob,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          showToast(`✅ ${data.message || "Suara terkirim ke speaker CCTV"}`);
+        } else {
+          showToast(`❌ ${data.error || data.message || "Gagal kirim suara ke speaker CCTV"}`);
+        }
+      } catch (err) {
+        showToast("Gagal terhubung ke server untuk kirim suara.");
+      } finally {
+        v380Sending = false;
+        updateMicUI();
       }
     }
 
     async function toggleTwoWayMic() {
-      if (activeMicStream) { stopTwoWayMic(false); return; }
+      if (v380Sending) return;
       const cam = getSelectedCamera();
       if (!cam) return;
-      if (cam.type === "v380") {
-        showToast("Kamera V380 hanya mendukung dengar suara & sirene. Untuk bicara 2-arah gunakan kamera RTSP/ONVIF.");
+
+      // If currently recording V380 talkback -> stop & send to camera speaker
+      if (v380MediaRecorder && v380MediaRecorder.state === "recording") {
+        stopTwoWayMic(false);
         return;
       }
+      if (activeMicStream) { stopTwoWayMic(false); return; }
+
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        showToast("Akses mikrofon mewajibkan HTTPS (aktifkan Tailscale Serve / reverse proxy HTTPS).");
+        const httpsUrl = getHttpsUrl();
+        showToast("Browser memblokir mikrofon di HTTP. Membuka mode HTTPS…");
+        if (confirm(`Browser memblokir mikrofon di alamat HTTP.\n\nBuka RumahCam lewat HTTPS sekarang?\n${httpsUrl}\n\n(Saat pertama kali dibuka, klik Lanjutan / Advanced → Lanjutkan)`)) {
+          window.location.href = httpsUrl;
+        }
         return;
       }
+
+      if (cam.type === "v380") {
+        if (typeof MediaRecorder === "undefined") {
+          showToast("Browser ini tidak mendukung perekaman suara MediaRecorder.");
+          return;
+        }
+        try {
+          const stream = await navigator.mediaDevices.getUserMedia({
+            audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+          });
+          activeMicStream = stream;
+          v380AudioChunks = [];
+          v380RecSeconds = 0;
+
+          const preferredMimes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+          const mime = preferredMimes.find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
+          const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+          v380MediaRecorder = mr;
+
+          mr.ondataavailable = (ev) => {
+            if (ev.data && ev.data.size > 0) v380AudioChunks.push(ev.data);
+          };
+          mr.onstop = async () => {
+            if (v380RecTimer) { clearInterval(v380RecTimer); v380RecTimer = null; }
+            const chunks = v380AudioChunks.slice();
+            const recMime = mr.mimeType || mime || "audio/webm";
+            v380AudioChunks = [];
+            v380MediaRecorder = null;
+            if (activeMicStream) {
+              for (const t of activeMicStream.getTracks()) t.stop();
+              activeMicStream = null;
+            }
+            updateMicUI();
+            const blob = new Blob(chunks, { type: recMime });
+            await sendV380TalkBlob(cam, blob);
+          };
+
+          mr.start(250);
+          v380RecTimer = setInterval(() => {
+            v380RecSeconds += 1;
+            updateMicUI();
+            if (v380RecSeconds >= 25 && v380MediaRecorder && v380MediaRecorder.state === "recording") {
+              v380MediaRecorder.stop();
+            }
+          }, 1000);
+          updateMicUI();
+          showToast("🎙️ Silakan bicara — klik 'Kirim Suara' saat selesai (maks 25 detik)");
+        } catch (err) {
+          showToast("Izin mikrofon ditolak atau perangkat tidak memiliki mikrofon.");
+        }
+        return;
+      }
+
+      // RTSP/ONVIF full-duplex WebRTC backchannel
       try {
         activeMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
         preferredLiveMode = "realtime";
@@ -1491,6 +1635,29 @@
     document.querySelectorAll("[data-mic-toggle]").forEach((b) => {
       b.addEventListener("click", (e) => { e.stopPropagation(); toggleTwoWayMic(); });
     });
+
+    const talkTestBtn = document.getElementById("talkTestBtn");
+    if (talkTestBtn) {
+      talkTestBtn.addEventListener("click", async () => {
+        const cam = getSelectedCamera();
+        if (!cam) return;
+        talkTestBtn.disabled = true;
+        showToast("🔊 Mengirim nada uji ke speaker CCTV…");
+        try {
+          const res = await fetch(`/api/cameras/${encodeURIComponent(cam.id)}/talk/test`, { method: "POST" });
+          const data = await res.json().catch(() => ({}));
+          if (res.ok && data.ok) {
+            showToast(`✅ ${data.message || "Nada uji selesai dikirim ke speaker CCTV"}`);
+          } else {
+            showToast(`❌ ${data.error || data.message || "Gagal tes speaker"}`);
+          }
+        } catch (_) {
+          showToast("Gagal terhubung ke server.");
+        } finally {
+          talkTestBtn.disabled = false;
+        }
+      });
+    }
 
     // Sound Controls (synced between media bar and fullscreen FAB)
     function updateSoundUI() {
@@ -1987,6 +2154,7 @@
         if (!resp.ok) return;
         const st = await resp.json();
         appStatus = st;
+        updateHttpsSwitchUI();
 
         document.getElementById("clockPill").textContent = st.server_time || "";
         document.getElementById("topSub").textContent = `${st.total_cameras} Kamera · Retensi ${st.retention_days} hari`;

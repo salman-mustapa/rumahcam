@@ -20,8 +20,11 @@
   - Di tampilan normal, layar video 100% bersih tanpa tombol menutupi gambar (seluruh kontrol ada di bawah video).
   - Begitu masuk mode **Penuh + Kontrol (Fullscreen)**, tombol **FAB `Kontrol`** otomatis muncul di pojok kanan bawah dan membuka panel *glass* berisi **semua fitur lengkap**: PTZ D-Pad (**↑ ↓ ← → Stop**), **Zoom**, **Suara**, **Bicara (Mic 2-Arah)**, **Lampu (Nyala/Auto/Mati)**, **Tampilan (Auto/Warna/Malam/Balik)**, **Sirene 10d**, **Ambil Foto**, dan **Keluar Penuh**.
 - **Suara 2-Arah (*Two-Way Audio*) & Sirene:**
-  - **Dengar suara dari kamera (1-arah):** Aktif di semua kamera (V380 & RTSP/ONVIF) baik live maupun rekaman.
-  - **Bicara 2-arah (Web ↔ Speaker Kamera):** Didukung untuk kamera **RTSP / ONVIF yang punya backchannel audio** lewat tombol **Bicara** (WebRTC microphone via `go2rtc`, membutuhkan akses **HTTPS** seperti `tailscale serve`).
+  - **Dengar suara dari kamera:** Aktif di semua kamera (V380 & RTSP/ONVIF) baik live maupun rekaman.
+  - **Bicara 2-arah (Web → Speaker Kamera):**
+    - **Kamera Wi-Fi V380 (v3, v31, v32):** ✅ Didukung lewat tombol **Bicara** (*Push-to-Talk* IMA-ADPCM + AES-128-ECB via protokol V380 port `8800`) + tombol **Tes Speaker**.
+    - **Kamera RTSP / ONVIF:** ✅ Didukung lewat WebRTC full-duplex backchannel (`go2rtc`).
+  - **HTTPS Bawaan (`:8443`) + Proxy `wss://`:** Sertifikat TLS SAN dibuat otomatis agar browser HP/laptop mengizinkan akses mikrofon langsung tanpa setup proxy tambahan.
   - **Alarm Sirene 10 detik:** Didukung langsung untuk kamera V380 lewat tombol **Sirene 10d**.
 - **Ganti Password Perangkat Kamera Langsung dari Web (ONVIF):**
   - Untuk kamera IP standar (**RTSP / ONVIF**), tersedia panel **Ganti Password Perangkat (ONVIF)** di menu **Edit Kamera** yang mengirim perintah standar ONVIF `tds:SetUser` (WS-Security `PasswordDigest`) langsung ke kamera lalu otomatis memperbarui URL RTSP yang tersimpan.
@@ -105,11 +108,11 @@ Klik **Scan Kamera** atau **+ Tambah**:
 - **Kamera Wi-Fi V380:** Masukkan IP kamera, ID Perangkat (angka), Username (firmware `v31` umumnya sama dengan ID Perangkat; firmware lama `admin`), dan Password Perangkat Kamera.
 - **Kamera IP RTSP/ONVIF:** Masukkan URL `rtsp://user:password@ip:554/stream1`.
 
-### 4. Opsional: Aktifkan HTTPS (untuk Suara 2-Arah / Mikrofon Browser)
-Browser modern mewajibkan **HTTPS** agar tombol **Bicara (Mic 2-Arah)** dapat mengakses mikrofon HP/laptop. Jika memakai Tailscale, cukup aktifkan HTTPS otomatis lewat:
-```bash
-tailscale serve --bg 8090
-```
+### 4. Akses HTTPS Bawaan (untuk Suara 2-Arah / Mikrofon Browser)
+Browser modern mewajibkan **HTTPS** agar tombol **Bicara (Mic 2-Arah)** dapat mengakses mikrofon HP/laptop. RumahCam sudah menyediakan **HTTPS bawaan di port `8443`** lengkap dengan proxy WebSocket `wss://` same-origin:
+- **Wi-Fi Rumah:** `https://<LAN_IP>:8443`
+- **Remote Tailscale:** `https://<TAILSCALE_IP>:8443`
+*(Saat pertama kali membuka alamat HTTPS lokal, klik **Lanjutan / Advanced → Lanjutkan** karena memakai sertifikat TLS lokal. Atau aktifkan `tailscale serve --bg 8090` jika ingin sertifikat Let's Encrypt otomatis dari Tailscale.)*
 
 ### 5. Opsional: Deteksi ID Perangkat & MAC Kamera V380 di Host
 ```bash
@@ -135,6 +138,8 @@ File hasil (`./config/discovered_udp.json`) otomatis digabung saat menekan tombo
 | `PUT /api/cameras/<id>` | Perbarui nama, IP, kredensial, status aktif, atau rekam 24/7 |
 | `DELETE /api/cameras/<id>` | Hapus kamera dari daftar (file rekaman di disk tetap aman) |
 | `POST /api/cameras/<id>/onvif/password` | Ganti password perangkat fisik kamera IP standar via ONVIF `SetUser` |
+| `POST /api/cameras/<id>/talk` | Kirim rekaman suara mikrofon (WebM/MP4/WAV) ke speaker kamera V380 (IMA-ADPCM + AES) |
+| `POST /api/cameras/<id>/talk/test` | Kirim nada uji singkat ke speaker kamera V380 |
 | `POST /api/cameras/<id>/(ptz\|light\|image\|siren)/<action>` | Kontrol PTZ, lampu, mode gambar, & sirene kamera |
 | `POST /api/discover` | Pindai cepat jaringan LAN untuk kamera baru (`:8800` & `:554`) |
 | `GET /api/recordings?camera_id=<id>` | Daftar rekaman per tanggal (terbaru dulu) |
@@ -147,8 +152,8 @@ File hasil (`./config/discovered_udp.json`) otomatis digabung saat menekan tombo
 ## FAQ Teknis
 
 1. **Apakah suara 2-arah (bicara dari web ke kamera & dengar dari kamera) bisa jalan?**
-   - **Kamera IP RTSP / ONVIF (dengan backchannel audio):** ✅ **Bisa!** Gunakan tombol **Bicara** melalui koneksi HTTPS (`tailscale serve` / Nginx HTTPS).
-   - **Kamera Wi-Fi V380:** Audio **1-arah (dengar suara dari kamera)** + **Sirene 10d** berjalan penuh; kirim suara mikrofon balik (*talkback*) belum didukung oleh protokol open-source decoder V380 saat ini.
+   - **Kamera Wi-Fi V380 (v3/v31/v32):** ✅ **Bisa!** Buka RumahCam lewat HTTPS (`https://<IP>:8443`), klik **Bicara**, ucapkan pesan, lalu klik **Kirim Suara** — server mengenkripsi suara ke format IMA-ADPCM AES-128-ECB dan memutarnya langsung di speaker kamera V380.
+   - **Kamera IP RTSP / ONVIF (dengan backchannel audio):** ✅ **Bisa!** Gunakan tombol **Bicara** melalui koneksi HTTPS (WebRTC full-duplex via `go2rtc`).
 2. **Apakah password kamera fisik bisa diganti langsung dari web?**
    - **Kamera IP RTSP / ONVIF:** ✅ **Bisa** lewat panel **Ganti Password Perangkat (ONVIF)** di menu **Edit Kamera** (selama password lama masih tersimpan).
    - **Kamera Wi-Fi V380:** Belum tersedia di protokol open-source decoder (tetap lewat aplikasi V380 Pro, lalu perbarui di **Edit Kamera** RumahCam).

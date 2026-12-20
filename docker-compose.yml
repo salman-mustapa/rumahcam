@@ -51,6 +51,7 @@ services:
       - go2rtc
     ports:
       - "${PORTAL_PORT:-8090}:8090"
+      - "${PORTAL_HTTPS_PORT:-8443}:8443"
     volumes:
       - ./recordings:/recordings
       - ./config:/config
@@ -62,6 +63,8 @@ services:
       - LAN_SUBNET=${LAN_SUBNET:-192.168.1.0/24}
       - TAILSCALE_IP=${TAILSCALE_IP:-}
       - PORTAL_PORT=${PORTAL_PORT:-8090}
+      - PORTAL_HTTPS_PORT=${PORTAL_HTTPS_PORT:-8443}
+      - HTTPS_EXTRA_DNS=${HTTPS_EXTRA_DNS:-}
       - GO2RTC_API_PORT=${GO2RTC_API_PORT:-1984}
       - PORTAL_ADMIN_PIN=${PORTAL_ADMIN_PIN:-}
       - V380_IP=${V380_IP:-}

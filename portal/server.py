@@ -17,8 +17,10 @@ import json
 import os
 import re
 import secrets
+import select
 import signal
 import socket
+import ssl
 import subprocess
 import threading
 import time
@@ -33,8 +35,12 @@ from pathlib import Path
 from typing import Any, Optional, Tuple
 from urllib.parse import parse_qs, unquote, urlparse
 
+import v380_talk
+
 # --- Configuration ---
 PORT = int(os.environ.get("PORTAL_PORT", "8090"))
+HTTPS_PORT = int(os.environ.get("PORTAL_HTTPS_PORT", "8443"))
+HTTPS_EXTRA_DNS = os.environ.get("HTTPS_EXTRA_DNS", "").strip()
 GO2RTC_API_PORT = int(os.environ.get("GO2RTC_API_PORT", "1984"))
 GO2RTC_INTERNAL_URL = os.environ.get("GO2RTC_INTERNAL_URL", "http://go2rtc:1984").rstrip("/")
 DECODER_HOST = os.environ.get("DECODER_HOST", "v380-decoder").strip()
@@ -1301,6 +1307,69 @@ class PortalHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _proxy_go2rtc_websocket(self, qs: dict[str, list[str]]) -> None:
+        """Same-origin WebSocket proxy (/api/ws?src=<cam>) to internal go2rtc:1984 (enables wss:// over HTTPS)."""
+        src = (qs.get("src") or [""])[0].strip()
+        if not src or not CAM_ID_RE.match(src):
+            self._send_json({"error": "Parameter src tidak valid"}, 400)
+            return
+        up_parsed = urlparse(GO2RTC_INTERNAL_URL)
+        up_host = up_parsed.hostname or "go2rtc"
+        up_port = up_parsed.port or 1984
+        upstream: Optional[socket.socket] = None
+        try:
+            upstream = socket.create_connection((up_host, up_port), timeout=5.0)
+            upstream.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            upstream.settimeout(None)
+            req_lines = [
+                f"GET /api/ws?src={urllib.parse.quote(src)} HTTP/1.1",
+                f"Host: {up_host}:{up_port}",
+                "Upgrade: websocket",
+                "Connection: Upgrade",
+            ]
+            for hname in ("Sec-WebSocket-Key", "Sec-WebSocket-Version", "Sec-WebSocket-Protocol", "Sec-WebSocket-Extensions", "Origin"):
+                hval = self.headers.get(hname)
+                if hval:
+                    req_lines.append(f"{hname}: {hval}")
+            req_lines.append("\r\n")
+            upstream.sendall("\r\n".join(req_lines).encode("utf-8"))
+
+            client_sock = self.connection
+            client_sock.settimeout(None)
+            self.close_connection = True
+
+            while not _stop_event.is_set():
+                # Handle buffered TLS plaintext bytes if client_sock is an SSLSocket
+                if isinstance(client_sock, ssl.SSLSocket) and client_sock.pending() > 0:
+                    data = client_sock.recv(65536)
+                    if not data:
+                        break
+                    upstream.sendall(data)
+                    continue
+                rlist, _, xlist = select.select([client_sock, upstream], [], [client_sock, upstream], 15.0)
+                if xlist:
+                    break
+                if not rlist:
+                    continue
+                if client_sock in rlist:
+                    data = client_sock.recv(65536)
+                    if not data:
+                        break
+                    upstream.sendall(data)
+                if upstream in rlist:
+                    data = upstream.recv(65536)
+                    if not data:
+                        break
+                    client_sock.sendall(data)
+        except (OSError, ssl.SSLError, BrokenPipeError, ConnectionResetError):
+            pass
+        finally:
+            if upstream is not None:
+                try:
+                    upstream.close()
+                except OSError:
+                    pass
+
     def _read_json_body(self, max_bytes: int = 16384) -> Optional[dict[str, Any]]:
         try:
             length = int(self.headers.get("Content-Length", "0"))
@@ -1430,6 +1499,10 @@ class PortalHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": True})
             return
 
+        if raw_path == "/api/ws" and (self.headers.get("Upgrade") or "").lower() == "websocket":
+            self._proxy_go2rtc_websocket(qs)
+            return
+
         if raw_path == "/api/status":
             store = load_store(CONFIG_DIR)
             g2r_ok = tcp_probe("go2rtc", 1984, timeout=0.6)
@@ -1449,6 +1522,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                 "telegram_notify": bool(store["settings"].get("telegram_notify", True)),
                 "lan_subnet": store["settings"].get("lan_subnet", DEFAULT_SUBNET),
                 "go2rtc_port": GO2RTC_API_PORT,
+                "https_port": HTTPS_PORT,
                 "disk_used_gb": round(inv["total_bytes"] / (1024 ** 3), 2),
                 "disk_max_gb": MAX_GB,
                 "retention_days": RETENTION_DAYS,
@@ -1456,7 +1530,9 @@ class PortalHandler(BaseHTTPRequestHandler):
                 "total_clips": inv["total_clips"],
                 "server_time": datetime.now().strftime("%d %b %Y · %H:%M:%S WITA"),
                 "lan_url": f"http://{LAN_IP}:{PORT}",
+                "lan_https_url": f"https://{LAN_IP}:{HTTPS_PORT}" if HTTPS_PORT > 0 else "",
                 "tailscale_url": f"http://{TAILSCALE_IP}:{PORT}" if TAILSCALE_IP else "",
+                "tailscale_https_url": f"https://{TAILSCALE_IP}:{HTTPS_PORT}" if (TAILSCALE_IP and HTTPS_PORT > 0) else "",
                 # Legacy top-level aliases for cam1
                 "camera_name": first.get("name", DEFAULT_CAMERA_NAME),
                 "camera_ip": first.get("ip", ""),
@@ -1631,6 +1707,74 @@ class PortalHandler(BaseHTTPRequestHandler):
             self._send_json({"ok": ok, "message": msg}, 200 if ok else 400)
             return
 
+        # V380 Two-Way Audio Talkback Test Chime: /api/cameras/<id>/talk/test
+        m_talk_test = re.fullmatch(r"/api/cameras/([a-z0-9_-]+)/talk/test", raw_path)
+        if m_talk_test:
+            cid = m_talk_test.group(1)
+            store = load_store(CONFIG_DIR)
+            cam = next((c for c in store.get("cameras", []) if c["id"] == cid), None)
+            if not cam:
+                self._send_json({"ok": False, "error": "Kamera tidak ditemukan"}, 404)
+                return
+            if cam.get("type") != "v380":
+                self._send_json({"ok": False, "error": "Tes nada V380 khusus kamera tipe V380"}, 400)
+                return
+            if not (cam.get("ip") and cam.get("device_id") and cam.get("password")):
+                self._send_json({"ok": False, "error": "Kredensial kamera V380 belum lengkap"}, 400)
+                return
+            try:
+                pcm = v380_talk.generate_test_chime_pcm()
+                ok, msg = v380_talk.send_pcm_to_v380(
+                    cam["ip"],
+                    int(cam.get("port", 8800)),
+                    int(cam["device_id"]),
+                    str(cam.get("username", "admin")),
+                    str(cam["password"]),
+                    pcm,
+                )
+                self._send_json({"ok": ok, "message": msg}, 200 if ok else 502)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": f"Gagal tes speaker V380: {exc}"}, 500)
+            return
+
+        # V380 Two-Way Audio Talkback Upload: /api/cameras/<id>/talk
+        m_talk = re.fullmatch(r"/api/cameras/([a-z0-9_-]+)/talk", raw_path)
+        if m_talk:
+            cid = m_talk.group(1)
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                length = -1
+            if length <= 0 or length > 4 * 1024 * 1024:
+                self._send_json({"ok": False, "error": "Ukuran audio tidak valid (maks 4 MB)"}, 400)
+                return
+            audio_raw = self.rfile.read(length)
+            store = load_store(CONFIG_DIR)
+            cam = next((c for c in store.get("cameras", []) if c["id"] == cid), None)
+            if not cam:
+                self._send_json({"ok": False, "error": "Kamera tidak ditemukan"}, 404)
+                return
+            if cam.get("type") != "v380":
+                self._send_json({"ok": False, "error": "Endpoint ini khusus talkback kamera V380 (RTSP/ONVIF gunakan WebRTC)"}, 400)
+                return
+            if not (cam.get("ip") and cam.get("device_id") and cam.get("password")):
+                self._send_json({"ok": False, "error": "Kredensial kamera V380 belum lengkap"}, 400)
+                return
+            try:
+                pcm = v380_talk.transcode_to_pcm_8k(audio_raw, max_seconds=30)
+                ok, msg = v380_talk.send_pcm_to_v380(
+                    cam["ip"],
+                    int(cam.get("port", 8800)),
+                    int(cam["device_id"]),
+                    str(cam.get("username", "admin")),
+                    str(cam["password"]),
+                    pcm,
+                )
+                self._send_json({"ok": ok, "message": msg}, 200 if ok else 502)
+            except Exception as exc:
+                self._send_json({"ok": False, "error": f"Gagal memproses audio: {exc}"}, 400)
+            return
+
         # Per-camera controls: /api/cameras/<id>/<kind>/<action>
         m_ctrl = re.fullmatch(r"/api/cameras/([a-z0-9_-]+)/(ptz|light|image|siren)/([a-z]+)", raw_path)
         if m_ctrl:
@@ -1679,6 +1823,50 @@ class PortalHandler(BaseHTTPRequestHandler):
         self._send_json({"ok": ok, "message": msg}, 200 if ok else 404)
 
 
+def ensure_tls_cert(config_dir: Path) -> Optional[Tuple[Path, Path]]:
+    """Generate a persistent self-signed SAN TLS cert for LAN + Tailscale HTTPS microphone access."""
+    cert_path = config_dir / "tls.crt"
+    key_path = config_dir / "tls.key"
+    if cert_path.is_file() and key_path.is_file():
+        return cert_path, key_path
+    san_items = ["DNS:localhost", "IP:127.0.0.1"]
+    for ip_str in (LAN_IP, TAILSCALE_IP):
+        if ip_str:
+            try:
+                ipaddress.ip_address(ip_str)
+                entry = f"IP:{ip_str}"
+                if entry not in san_items:
+                    san_items.append(entry)
+            except ValueError:
+                pass
+    for dns_name in (d.strip() for d in HTTPS_EXTRA_DNS.split(",") if d.strip()):
+        if re.fullmatch(r"[A-Za-z0-9.-]{1,128}", dns_name):
+            entry = f"DNS:{dns_name}"
+            if entry not in san_items:
+                san_items.append(entry)
+    san = ",".join(san_items)
+    try:
+        subprocess.run(
+            [
+                "openssl", "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+                "-keyout", str(key_path),
+                "-out", str(cert_path),
+                "-days", "3650",
+                "-subj", "/CN=RumahCam Local HTTPS",
+                "-addext", f"subjectAltName={san}",
+            ],
+            capture_output=True,
+            check=True,
+            timeout=20,
+        )
+        os.chmod(key_path, 0o600)
+        log(f"Generated self-signed HTTPS cert ({san}) at {cert_path}")
+        return cert_path, key_path
+    except Exception as exc:
+        log(f"Failed to generate TLS cert: {exc}")
+        return None
+
+
 def main() -> None:
     RECORDINGS_DIR.mkdir(parents=True, exist_ok=True)
     CONFIG_DIR.mkdir(parents=True, exist_ok=True)
@@ -1704,9 +1892,28 @@ def main() -> None:
     server.daemon_threads = True
     log(f"RumahCam VMS listening on 0.0.0.0:{PORT} ({len(store['cameras'])} camera(s), LAN=http://{LAN_IP}:{PORT})")
 
+    https_server: Optional[ThreadingHTTPServer] = None
+    if HTTPS_PORT > 0:
+        tls_files = ensure_tls_cert(CONFIG_DIR)
+        if tls_files:
+            cert_path, key_path = tls_files
+            try:
+                ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+                ctx.load_cert_chain(certfile=str(cert_path), keyfile=str(key_path))
+                https_server = ThreadingHTTPServer(("0.0.0.0", HTTPS_PORT), PortalHandler)
+                https_server.daemon_threads = True
+                https_server.socket = ctx.wrap_socket(https_server.socket, server_side=True)
+                threading.Thread(target=https_server.serve_forever, name="https-server", daemon=True).start()
+                log(f"RumahCam HTTPS listening on 0.0.0.0:{HTTPS_PORT} (LAN=https://{LAN_IP}:{HTTPS_PORT})")
+            except Exception as exc:
+                log(f"Failed to start HTTPS server on :{HTTPS_PORT}: {exc}")
+                https_server = None
+
     def shutdown_watcher() -> None:
         _stop_event.wait()
         server.shutdown()
+        if https_server is not None:
+            https_server.shutdown()
 
     threading.Thread(target=shutdown_watcher, name="shutdown-watcher", daemon=True).start()
 
@@ -1714,6 +1921,8 @@ def main() -> None:
         server.serve_forever()
     finally:
         server.server_close()
+        if https_server is not None:
+            https_server.server_close()
         log("RumahCam stopped.")
 
 
