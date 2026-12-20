@@ -206,25 +206,25 @@
 
     /* Single View Workspace */
     .single-wrap {
-      max-width: 1520px; margin: 0 auto; padding: 16px;
-      display: none; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start;
+      max-width: 1600px; margin: 0 auto; padding: 10px 14px;
+      display: none; grid-template-columns: minmax(0, 1fr) clamp(270px, 24vw, 350px); gap: 12px; align-items: start;
     }
     .single-wrap.active { display: grid; }
-    @media (max-width: 1024px) {
-      .single-wrap.active { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
+    @media (max-width: 980px) {
+      .single-wrap.active { grid-template-columns: 1fr; padding: 10px; gap: 10px; }
     }
 
     .single-header {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      flex-wrap: wrap; margin-bottom: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      flex-wrap: wrap; margin-bottom: 6px;
     }
     .cam-select {
-      padding: 7px 11px; border-radius: 9px; background: var(--surface);
+      padding: 6px 10px; border-radius: 9px; background: var(--surface);
       border: 1px solid var(--border); color: var(--text); font-family: inherit;
-      font-size: 13px; font-weight: 600;
+      font-size: 12.5px; font-weight: 600; max-width: 100%;
     }
 
-    .stage-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+    .stage-col { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
     .video-shell {
       background: #06080b; border: 1px solid var(--border); border-radius: var(--radius);
       overflow: hidden; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
@@ -232,15 +232,19 @@
 
     /* Stage container that enters Fullscreen (keeps overlays + FAB PTZ visible!) */
     .video-frame {
-      position: relative; width: 100%; height: 0; padding-top: 56.25%;
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      max-height: calc(100dvh - 215px); min-height: 210px;
       background: radial-gradient(circle at center, #111824 0%, #06080b 75%);
       overflow: hidden;
     }
+    @media (max-width: 980px) {
+      .video-frame { max-height: 52dvh; }
+    }
     .video-frame:fullscreen {
-      width: 100vw; height: 100vh; padding-top: 0; background: #000;
+      width: 100vw; height: 100vh; max-height: none; aspect-ratio: auto; background: #000;
     }
     .video-frame:-webkit-full-screen {
-      width: 100vw; height: 100vh; padding-top: 0; background: #000;
+      width: 100vw; height: 100vh; max-height: none; aspect-ratio: auto; background: #000;
     }
     video#singlePlayer {
       position: absolute; top: 0; left: 0; right: 0; bottom: 0;
@@ -345,34 +349,39 @@
 
     /* Media & Control Bars */
     .media-bar {
-      padding: 11px 14px; background: var(--surface); border-top: 1px solid var(--border-soft);
-      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 8px 11px; background: var(--surface); border-top: 1px solid var(--border-soft);
+      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
     }
-    .media-group { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-    input[type="range"]#volumeSlider { width: 74px; accent-color: var(--live); cursor: pointer; }
+    .media-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .media-bar .btn { padding: 6px 9px; font-size: 11.5px; white-space: nowrap; }
+    input[type="range"]#volumeSlider { width: 64px; accent-color: var(--live); cursor: pointer; }
 
     .control-panel {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 12px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 8px 11px; display: flex; align-items: center; justify-content: space-between;
+      gap: 8px 10px; flex-wrap: wrap;
     }
-    .control-section { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .control-label { font-size: 12px; font-weight: 600; color: var(--muted); }
-    .seg-group { display: inline-flex; background: #0e131a; border: 1px solid var(--border); border-radius: 9px; padding: 3px; gap: 3px; }
-    .seg-btn { padding: 5px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; color: var(--muted); }
+    .control-section {
+      display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; white-space: nowrap;
+    }
+    .control-label { font-size: 11px; font-weight: 600; color: var(--muted); }
+    .control-panel .btn { padding: 5px 8px; font-size: 11.5px; white-space: nowrap; }
+    .seg-group { display: inline-flex; background: #0e131a; border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
+    .seg-btn { padding: 4px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
     .seg-btn:hover { color: var(--text); background: var(--surface-alt); }
     .seg-btn.active { background: var(--play-soft); color: #bae6fd; }
     .icon-btn {
-      width: 34px; height: 34px; border-radius: 9px; background: var(--surface-alt);
-      border: 1px solid var(--border); display: grid; place-items: center; color: var(--text);
+      width: 29px; height: 29px; border-radius: 8px; background: var(--surface-alt);
+      border: 1px solid var(--border); display: grid; place-items: center; color: var(--text); flex-shrink: 0;
     }
     .icon-btn:hover { background: #222d3d; border-color: #3a4c66; }
 
     /* Archive Panel */
     .archive-panel {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      display: flex; flex-direction: column; overflow: hidden; max-height: calc(100vh - 96px);
+      display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 78px);
     }
-    @media (max-width: 1024px) { .archive-panel { max-height: none; } }
+    @media (max-width: 980px) { .archive-panel { max-height: none; } }
     .archive-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--border-soft); }
     .archive-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
     .archive-title { font-size: 14px; font-weight: 700; }
@@ -677,12 +686,12 @@
 
       <div class="control-panel">
         <div class="control-section">
-          <span class="control-label">Arah Kamera</span>
-          <button type="button" class="icon-btn" data-ptz="left" title="Kiri"><svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
-          <button type="button" class="icon-btn" data-ptz="up" title="Atas"><svg class="ico" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
-          <button type="button" class="icon-btn" data-ptz="stop" title="Stop"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg></button>
-          <button type="button" class="icon-btn" data-ptz="down" title="Bawah"><svg class="ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
-          <button type="button" class="icon-btn" data-ptz="right" title="Kanan"><svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
+          <span class="control-label">Arah</span>
+          <button type="button" class="icon-btn" data-ptz="left" title="Geser Kiri"><svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg></button>
+          <button type="button" class="icon-btn" data-ptz="up" title="Geser Atas"><svg class="ico" viewBox="0 0 24 24"><polyline points="18 15 12 9 6 15"/></svg></button>
+          <button type="button" class="icon-btn" data-ptz="stop" title="Berhenti"><svg class="ico" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12"/></svg></button>
+          <button type="button" class="icon-btn" data-ptz="down" title="Geser Bawah"><svg class="ico" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg></button>
+          <button type="button" class="icon-btn" data-ptz="right" title="Geser Kanan"><svg class="ico" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"/></svg></button>
         </div>
         <div class="control-section">
           <span class="control-label">Lampu</span>
@@ -703,9 +712,9 @@
         </div>
         <div class="control-section">
           <span class="control-label">Speaker</span>
-          <button type="button" class="btn" id="talkTestBtn" title="Kirim nada uji singkat ke speaker kamera V380">Tes Speaker</button>
-          <button type="button" class="btn btn-danger" data-siren="on" title="Bunyikan alarm sirene di speaker kamera (10 detik)">Sirene 10d</button>
-          <button type="button" class="btn" data-siren="off">Matikan</button>
+          <button type="button" class="btn" id="talkTestBtn" title="Kirim nada uji singkat ke speaker kamera V380">Tes</button>
+          <button type="button" class="btn btn-danger" data-siren="on" title="Bunyikan alarm sirene di speaker kamera (10 detik)">Sirene</button>
+          <button type="button" class="btn" data-siren="off" title="Matikan sirene">Off</button>
         </div>
       </div>
     </section>
