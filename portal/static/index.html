@@ -1332,9 +1332,10 @@
       }
 
       const g2rPort = (appStatus && appStatus.go2rtc_port) || 1984;
-      const expectedKey = `${cur.id}|${preferredLiveMode}|${activeMicStream ? "2way" : "1way"}`;
+      const rtsp2Way = cur.type !== "v380" && Boolean(rtspMicStream);
+      const expectedKey = `${cur.id}|${preferredLiveMode}|${rtsp2Way ? "2way" : "1way"}`;
       if (forceStream || singleCtrl.streamKey !== expectedKey) {
-        singleCtrl.start(cur, g2rPort, preferredLiveMode, activeMicStream);
+        singleCtrl.start(cur, g2rPort, preferredLiveMode, rtsp2Way ? rtspMicStream : null);
       }
     }
 
@@ -1450,12 +1451,15 @@
     }, { passive: false });
     singleStage.addEventListener("touchend", () => { isDragging = false; pinchStartDist = 0; });
 
-    // --- Real-Time Two-Way Audio (V380 Live WebSocket PCM Stream + RTSP/ONVIF WebRTC Backchannel) ---
-    let activeMicStream = null;
-    let v380TalkWs = null;
-    let v380AudioCtx = null;
-    let v380AudioNode = null;
-    let v380Connecting = false;
+    // --- Two-Way Audio (V380 Walkie-Talkie Push-to-Talk + RTSP/ONVIF WebRTC Backchannel) ---
+    // Keep V380 mic strictly separate from rtspMicStream so V380 video & incoming audio NEVER restart!
+    let rtspMicStream = null;
+    let v380MicStream = null;
+    let v380MediaRecorder = null;
+    let v380AudioChunks = [];
+    let v380RecTimer = null;
+    let v380RecSeconds = 0;
+    let v380Sending = false;
 
     function getHttpsUrl() {
       const hp = (appStatus && appStatus.https_port) ? appStatus.https_port : 8443;
@@ -1476,16 +1480,16 @@
     }
 
     function updateMicUI() {
-      const isV380Live = Boolean(v380TalkWs && v380TalkWs.readyState === WebSocket.OPEN);
-      const on = Boolean(activeMicStream) || isV380Live;
+      const isV380Rec = Boolean(v380MediaRecorder && v380MediaRecorder.state === "recording");
+      const on = Boolean(rtspMicStream) || isV380Rec;
       const btn = document.getElementById("micBtn");
       const lbl = document.getElementById("micLabel");
       btn.classList.toggle("active", on);
-      btn.disabled = v380Connecting;
-      if (v380Connecting) {
-        lbl.textContent = "Menghubungkan…";
-      } else if (isV380Live) {
-        lbl.textContent = "Sedang Bicara";
+      btn.disabled = v380Sending;
+      if (v380Sending) {
+        lbl.textContent = "Mengirim…";
+      } else if (isV380Rec) {
+        lbl.textContent = `Kirim Suara (${v380RecSeconds}d)`;
       } else if (on) {
         lbl.textContent = "Mikrofon Aktif";
       } else {
@@ -1494,181 +1498,138 @@
       document.querySelectorAll("[data-mic-toggle]").forEach((el) => {
         if (el.id !== "micBtn") {
           el.classList.toggle("active", on);
-          el.disabled = v380Connecting;
-          el.textContent = v380Connecting ? "Menghubungkan…" : (isV380Live ? "Stop Bicara" : (on ? "Stop Mic" : "Bicara"));
+          el.disabled = v380Sending;
+          el.textContent = v380Sending ? "Mengirim…" : (isV380Rec ? `Kirim (${v380RecSeconds}d)` : (on ? "Stop Mic" : "Bicara"));
         }
       });
     }
 
     function stopTwoWayMic(silent = false) {
-      const wasV380 = Boolean(v380TalkWs || v380AudioCtx);
-      const wasRtsp = Boolean(activeMicStream && !wasV380);
-      v380Connecting = false;
-      if (v380AudioNode) {
-        try { v380AudioNode.disconnect(); } catch (_) {}
-        v380AudioNode = null;
+      if (v380RecTimer) { clearInterval(v380RecTimer); v380RecTimer = null; }
+      if (v380MediaRecorder && v380MediaRecorder.state === "recording") {
+        if (silent) {
+          v380MediaRecorder.onstop = null;
+          try { v380MediaRecorder.stop(); } catch (_) {}
+          v380MediaRecorder = null;
+          v380AudioChunks = [];
+          if (v380MicStream) {
+            for (const t of v380MicStream.getTracks()) t.stop();
+            v380MicStream = null;
+          }
+          updateMicUI();
+          return;
+        }
+        try { v380MediaRecorder.stop(); } catch (_) {}
+        return;
       }
-      if (v380AudioCtx) {
-        try { v380AudioCtx.close(); } catch (_) {}
-        v380AudioCtx = null;
+      if (v380MicStream) {
+        for (const t of v380MicStream.getTracks()) t.stop();
+        v380MicStream = null;
       }
-      if (v380TalkWs) {
-        const ws = v380TalkWs;
-        v380TalkWs = null;
-        try { ws.close(); } catch (_) {}
-      }
-      if (activeMicStream) {
-        for (const t of activeMicStream.getTracks()) t.stop();
-        activeMicStream = null;
-      }
-      updateMicUI();
-      if (!silent && (wasV380 || wasRtsp)) {
-        showToast("Mikrofon 2-arah dimatikan");
-        if (wasRtsp) renderSingleCamera(true);
+      if (rtspMicStream) {
+        for (const t of rtspMicStream.getTracks()) t.stop();
+        rtspMicStream = null;
+        updateMicUI();
+        if (!silent) {
+          showToast("Mikrofon 2-arah dimatikan");
+          renderSingleCamera(true);
+        }
+      } else {
+        updateMicUI();
       }
     }
 
-    async function startV380LiveTalk(cam) {
-      v380Connecting = true;
+    async function sendV380TalkBlob(cam, blob) {
+      if (!blob || blob.size < 256) {
+        showToast("Rekaman suara terlalu singkat.");
+        return;
+      }
+      v380Sending = true;
       updateMicUI();
+      showToast("📤 Mengirim suara ke speaker CCTV…");
+      try {
+        const res = await fetch(`/api/cameras/${encodeURIComponent(cam.id)}/talk`, {
+          method: "POST",
+          headers: { "Content-Type": blob.type || "audio/webm" },
+          body: blob,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data.ok) {
+          showToast(`✅ ${data.message || "Suara terkirim!"} — sekarang Anda bisa mendengar balasan`);
+          // Keep incoming audio active & smooth so user hears the reply right away
+          if (singlePlayer.paused) singlePlayer.play().catch(() => {});
+        } else {
+          showToast(`❌ ${data.error || data.message || "Gagal kirim suara ke speaker CCTV"}`);
+        }
+      } catch (err) {
+        showToast("Gagal terhubung ke server untuk kirim suara.");
+      } finally {
+        v380Sending = false;
+        updateMicUI();
+      }
+    }
+
+    async function startV380WalkieTalkie(cam) {
+      if (typeof MediaRecorder === "undefined") {
+        showToast("Browser ini tidak mendukung perekaman suara MediaRecorder.");
+        return;
+      }
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
         });
-        activeMicStream = stream;
+        v380MicStream = stream;
+        v380AudioChunks = [];
+        v380RecSeconds = 0;
 
-        const wsProto = location.protocol === "https:" ? "wss:" : "ws:";
-        const wsUrl = `${wsProto}//${location.host}/api/cameras/${encodeURIComponent(cam.id)}/talk/ws`;
-        const ws = new WebSocket(wsUrl);
-        ws.binaryType = "arraybuffer";
-        v380TalkWs = ws;
+        const preferredMimes = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"];
+        const mime = preferredMimes.find((m) => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) || "";
+        const mr = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
+        v380MediaRecorder = mr;
 
-        const ready = await new Promise((resolve, reject) => {
-          const timer = setTimeout(() => reject(new Error("Timeout koneksi ke speaker kamera")), 8000);
-          ws.onmessage = (ev) => {
-            if (typeof ev.data === "string") {
-              clearTimeout(timer);
-              try {
-                const msg = JSON.parse(ev.data);
-                if (msg.ok) resolve(msg);
-                else reject(new Error(msg.message || "Speaker kamera menolak koneksi"));
-              } catch (_) {
-                reject(new Error("Respon server talkback tidak valid"));
-              }
-            }
-          };
-          ws.onerror = () => { clearTimeout(timer); reject(new Error("Gagal membuka WebSocket talkback")); };
-          ws.onclose = () => { clearTimeout(timer); reject(new Error("Koneksi talkback terputus")); };
-        });
-
-        ws.onclose = () => {
-          if (v380TalkWs === ws) stopTwoWayMic(false);
+        mr.ondataavailable = (ev) => {
+          if (ev.data && ev.data.size > 0) v380AudioChunks.push(ev.data);
         };
-        ws.onerror = () => {
-          if (v380TalkWs === ws) stopTwoWayMic(false);
-        };
-
-        const AC = window.AudioContext || window.webkitAudioContext;
-        const ctx = new AC();
-        v380AudioCtx = ctx;
-        if (ctx.state === "suspended") await ctx.resume();
-
-        const src = ctx.createMediaStreamSource(stream);
-        // Broadcast-grade telephony bandpass (180Hz-3400Hz) prevents aliasing & eliminates static/kresek
-        const hp = ctx.createBiquadFilter();
-        hp.type = "highpass";
-        hp.frequency.value = 180;
-        const lp = ctx.createBiquadFilter();
-        lp.type = "lowpass";
-        lp.frequency.value = 3400;
-        src.connect(hp);
-        hp.connect(lp);
-
-        const targetRate = 8000;
-        const blockSamples = 505; // 63.125ms V380 IMA-ADPCM frame
-        const ratio = ctx.sampleRate / targetRate;
-        let phase = 0;
-        const outBuf = new Int16Array(blockSamples);
-        let outPos = 0;
-
-        const pushFloatChunk = (input) => {
-          if (!v380TalkWs || v380TalkWs.readyState !== WebSocket.OPEN) return;
-          // Backpressure guard so audio never builds latency
-          if (v380TalkWs.bufferedAmount > 8192) return;
-          while (phase < input.length) {
-            const i0 = Math.floor(phase);
-            const i1 = Math.min(i0 + 1, input.length - 1);
-            const frac = phase - i0;
-            // Linear-interpolated sample with gentle soft-limiter (no harsh clipping!)
-            let s = (input[i0] * (1 - frac) + input[i1] * frac) * 0.9;
-            s = Math.tanh(s);
-            outBuf[outPos++] = Math.max(-32767, Math.min(32767, Math.round(s * 32767)));
-            if (outPos >= blockSamples) {
-              v380TalkWs.send(outBuf.slice(0, blockSamples).buffer);
-              outPos = 0;
-            }
-            phase += ratio;
+        mr.onstop = async () => {
+          if (v380RecTimer) { clearInterval(v380RecTimer); v380RecTimer = null; }
+          const chunks = v380AudioChunks.slice();
+          const recMime = mr.mimeType || mime || "audio/webm";
+          v380AudioChunks = [];
+          v380MediaRecorder = null;
+          if (v380MicStream) {
+            for (const t of v380MicStream.getTracks()) t.stop();
+            v380MicStream = null;
           }
-          phase -= input.length;
+          updateMicUI();
+          const blob = new Blob(chunks, { type: recMime });
+          await sendV380TalkBlob(cam, blob);
         };
 
-        // Prefer modern AudioWorklet (inline Blob), fallback to ScriptProcessorNode for older Safari
-        let attached = false;
-        if (ctx.audioWorklet) {
-          try {
-            const workletCode = `
-              class TalkProc extends AudioWorkletProcessor {
-                process(inputs) {
-                  const ch = inputs[0] && inputs[0][0];
-                  if (ch && ch.length) this.port.postMessage(new Float32Array(ch));
-                  return true;
-                }
-              }
-              registerProcessor("rumahcam-talk", TalkProc);
-            `;
-            const blobUrl = URL.createObjectURL(new Blob([workletCode], { type: "application/javascript" }));
-            await ctx.audioWorklet.addModule(blobUrl);
-            URL.revokeObjectURL(blobUrl);
-            const node = new AudioWorkletNode(ctx, "rumahcam-talk");
-            node.port.onmessage = (ev) => pushFloatChunk(ev.data);
-            lp.connect(node);
-            // Keep audio graph active without playing local mic echo to user speakers
-            const muteGain = ctx.createGain();
-            muteGain.gain.value = 0;
-            node.connect(muteGain);
-            muteGain.connect(ctx.destination);
-            v380AudioNode = node;
-            attached = true;
-          } catch (_) {
-            attached = false;
+        mr.start(250);
+        v380RecTimer = setInterval(() => {
+          v380RecSeconds += 1;
+          updateMicUI();
+          if (v380RecSeconds >= 25 && v380MediaRecorder && v380MediaRecorder.state === "recording") {
+            v380MediaRecorder.stop();
           }
-        }
-        if (!attached) {
-          const sp = ctx.createScriptProcessor(2048, 1, 1);
-          sp.onaudioprocess = (ev) => pushFloatChunk(ev.inputBuffer.getChannelData(0));
-          lp.connect(sp);
-          const muteGain = ctx.createGain();
-          muteGain.gain.value = 0;
-          sp.connect(muteGain);
-          muteGain.connect(ctx.destination);
-          v380AudioNode = sp;
-        }
-
-        v380Connecting = false;
+        }, 1000);
         updateMicUI();
-        showToast(`🎙️ ${ready.message || "Bicara langsung aktif"} — silakan berbicara!`);
+        showToast("🎙️ Rekam pesan — klik 'Kirim Suara' saat selesai (maks 25 detik)");
       } catch (err) {
-        stopTwoWayMic(true);
-        showToast(`❌ ${err && err.message ? err.message : "Gagal mengaktifkan mikrofon 2-arah"}`);
+        showToast("Izin mikrofon ditolak atau perangkat tidak memiliki mikrofon.");
       }
     }
 
     async function toggleTwoWayMic() {
-      if (v380Connecting) return;
+      if (v380Sending) return;
       const cam = getSelectedCamera();
       if (!cam) return;
 
-      if (v380TalkWs || activeMicStream) {
+      if (v380MediaRecorder && v380MediaRecorder.state === "recording") {
+        stopTwoWayMic(false);
+        return;
+      }
+      if (rtspMicStream) {
         stopTwoWayMic(false);
         return;
       }
@@ -1683,13 +1644,13 @@
       }
 
       if (cam.type === "v380") {
-        await startV380LiveTalk(cam);
+        await startV380WalkieTalkie(cam);
         return;
       }
 
       // RTSP/ONVIF full-duplex WebRTC backchannel
       try {
-        activeMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+        rtspMicStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
         preferredLiveMode = "realtime";
         singlePlayer.muted = false;
         updateSoundUI();

@@ -22,7 +22,7 @@
 - **Suara 2-Arah (*Two-Way Audio*) & Sirene:**
   - **Dengar suara dari kamera:** Aktif di semua kamera (V380 & RTSP/ONVIF) baik live maupun rekaman.
   - **Bicara 2-arah (Web → Speaker Kamera):**
-    - **Kamera Wi-Fi V380 (v3, v31, v32):** ✅ **Realtime Live Talkback!** Klik tombol **Bicara** sekali → suara mengalir *live* lewat WebSocket (`wss://.../talk/ws` → IMA-ADPCM 8 kHz + AES-128-ECB port `8800`) langsung ke speaker CCTV, sekaligus otomatis tercampur (*mixed*) ke rekaman MP4 24/7 sehingga suara masuk maupun suara keluar sama-sama terekam!
+    - **Kamera Wi-Fi V380 (v3, v31, v32):** ✅ **Walkie-Talkie 2-Arah (Bergantian) Jernih!** Klik **Bicara** → ucapkan pesan → klik **Kirim Suara** → suara dikirim dengan filter jernih (*bandpass 180–3400 Hz*, IMA-ADPCM sinkron 27.10 dB SNR, AES-128-ECB `libcrypto` — tanpa *kresek*) tanpa memutus live video, lalu Anda langsung bisa mendengar balasan dari ruangan. Suara masuk & keluar sama-sama otomatis terekam ke arsip MP4 24/7!
     - **Kamera RTSP / ONVIF:** ✅ Didukung lewat WebRTC full-duplex backchannel (`go2rtc`).
   - **HTTPS Bawaan (`:8443`) + Proxy `wss://`:** Sertifikat TLS SAN dibuat otomatis agar browser HP/laptop mengizinkan akses mikrofon langsung tanpa setup proxy tambahan.
   - **Alarm Sirene 10 detik:** Didukung langsung untuk kamera V380 lewat tombol **Sirene 10d**.
@@ -153,7 +153,7 @@ File hasil (`./config/discovered_udp.json`) otomatis digabung saat menekan tombo
 ## FAQ Teknis
 
 1. **Apakah suara 2-arah (bicara dari web ke kamera & dengar dari kamera) bisa jalan?**
-   - **Kamera Wi-Fi V380 (v3/v31/v32):** ✅ **Bisa secara realtime!** Buka RumahCam lewat HTTPS (`https://<IP>:8443`), klik **Bicara** sekali lalu langsung berbicara — suara mengalir *live* ke speaker CCTV sekaligus ikut terekam di arsip MP4 24/7 (suara masuk & keluar terekam penuh).
+   - **Kamera Wi-Fi V380 (v3/v31/v32):** ✅ **Bisa (mode walkie-talkie bergantian, jernih tanpa kresek)!** Buka RumahCam lewat HTTPS (`https://<IP>:8443`), klik **Bicara**, ucapkan pesan, lalu klik **Kirim Suara** — video tetap berjalan mulus tanpa loading ulang, suara dikirim jernih ke speaker CCTV (dan ikut terekam di arsip MP4 24/7), lalu Anda langsung bisa mendengar balasan dari kamera.
    - **Kamera IP RTSP / ONVIF (dengan backchannel audio):** ✅ **Bisa!** Gunakan tombol **Bicara** melalui koneksi HTTPS (WebRTC full-duplex via `go2rtc`).
 2. **Apakah password kamera fisik bisa diganti langsung dari web?**
    - **Kamera IP RTSP / ONVIF:** ✅ **Bisa** lewat panel **Ganti Password Perangkat (ONVIF)** di menu **Edit Kamera** (selama password lama masih tersimpan).
