@@ -1037,7 +1037,7 @@ def clear_dir_files(d: Path) -> None:
                 pass
 
 
-def build_ffmpeg_command(cam_id: str, rtsp_url: str, record_24x7: bool) -> list[str]:
+def build_ffmpeg_command(cam_id: str, rtsp_url: str, record_24x7: bool, mix_port: int = 0) -> list[str]:
     cam_hls = HLS_DIR / cam_id
     cam_rec = RECORDINGS_DIR / cam_id
     cmd = [
@@ -1048,6 +1048,66 @@ def build_ffmpeg_command(cam_id: str, rtsp_url: str, record_24x7: bool) -> list[
         "-fflags", "+genpts+discardcorrupt",
         "-use_wallclock_as_timestamps", "1",
         "-i", rtsp_url,
+    ]
+    if mix_port > 0:
+        cmd.extend([
+            "-thread_queue_size", "256",
+            "-use_wallclock_as_timestamps", "1",
+            "-f", "s16le",
+            "-ar", "8000",
+            "-ac", "1",
+            "-i", f"tcp://127.0.0.1:{mix_port}",
+        ])
+        if record_24x7:
+            fgraph = (
+                "[0:a]aresample=async=1[mic];"
+                "[1:a]aresample=async=1[talk];"
+                "[mic][talk]amix=inputs=2:duration=first:dropout_transition=0:normalize=0,asplit=2[a_hls][a_rec]"
+            )
+        else:
+            fgraph = (
+                "[0:a]aresample=async=1[mic];"
+                "[1:a]aresample=async=1[talk];"
+                "[mic][talk]amix=inputs=2:duration=first:dropout_transition=0:normalize=0[a_hls]"
+            )
+        cmd.extend([
+            "-filter_complex", fgraph,
+            # Output 1: HLS fallback (tmpfs) with mixed two-way audio
+            "-map", "0:v:0",
+            "-map", "[a_hls]",
+            "-c:v", "copy",
+            "-c:a", "aac",
+            "-ar", "16000",
+            "-ac", "1",
+            "-b:a", "64k",
+            "-f", "hls",
+            "-hls_time", "2",
+            "-hls_list_size", "4",
+            "-hls_flags", "delete_segments+independent_segments+omit_endlist",
+            "-hls_segment_filename", str(cam_hls / "seg_%05d.ts"),
+            str(cam_hls / "live.m3u8"),
+        ])
+        if record_24x7:
+            cmd.extend([
+                # Output 2: 24/7 Crash-safe Fragmented MP4 capturing BOTH incoming & outgoing audio
+                "-map", "0:v:0",
+                "-map", "[a_rec]",
+                "-c:v", "copy",
+                "-c:a", "aac",
+                "-ar", "16000",
+                "-ac", "1",
+                "-b:a", "64k",
+                "-f", "segment",
+                "-segment_time", str(SEGMENT_SECONDS),
+                "-segment_format", "mp4",
+                "-segment_format_options", "movflags=+frag_keyframe+empty_moov+default_base_moof",
+                "-reset_timestamps", "1",
+                "-strftime", "1",
+                str(cam_rec / "%Y-%m-%d" / f"{cam_id}_%H-%M-%S.mp4"),
+            ])
+        return cmd
+
+    cmd.extend([
         # Output 1: HLS fallback (tmpfs)
         "-map", "0:v:0",
         "-map", "0:a?",
@@ -1063,7 +1123,7 @@ def build_ffmpeg_command(cam_id: str, rtsp_url: str, record_24x7: bool) -> list[
         "-hls_flags", "delete_segments+independent_segments+omit_endlist",
         "-hls_segment_filename", str(cam_hls / "seg_%05d.ts"),
         str(cam_hls / "live.m3u8"),
-    ]
+    ])
     if record_24x7:
         cmd.extend([
             # Output 2: 24/7 Crash-safe Fragmented MP4 (auto-remuxed to +faststart upon close)
@@ -1092,6 +1152,8 @@ def _camera_recorder_worker(cam_id: str, rtsp_url: str, record_24x7: bool, stop_
     port = parsed.port or 8554
     cam_hls = HLS_DIR / cam_id
     cam_rec = RECORDINGS_DIR / cam_id
+    use_mixer = True
+    mixer = v380_talk.get_talkback_mixer(cam_id)
 
     while not stop_evt.is_set() and not _stop_event.is_set():
         ensure_date_dirs(cam_rec)
@@ -1109,9 +1171,11 @@ def _camera_recorder_worker(cam_id: str, rtsp_url: str, record_24x7: bool, stop_
         if tcp_probe("go2rtc", 8556, timeout=0.8):
             sync_go2rtc_streams()
             ffmpeg_input = f"rtsp://go2rtc:8556/{cam_id}"
-        cmd = build_ffmpeg_command(cam_id, ffmpeg_input, record_24x7)
-        log(f"[{cam_id}] Starting FFmpeg HLS + 24/7 recorder (src={'go2rtc-hot' if ffmpeg_input.startswith('rtsp://go2rtc') else 'direct'}, record={record_24x7})...")
+        mix_port = mixer.port if use_mixer else 0
+        cmd = build_ffmpeg_command(cam_id, ffmpeg_input, record_24x7, mix_port=mix_port)
+        log(f"[{cam_id}] Starting FFmpeg HLS + 24/7 recorder (src={'go2rtc-hot' if ffmpeg_input.startswith('rtsp://go2rtc') else 'direct'}, record={record_24x7}, two_way_mix={mix_port > 0})...")
         proc: Optional[subprocess.Popen[str]] = None
+        started_at = time.monotonic()
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
             with _state_lock:
@@ -1131,10 +1195,14 @@ def _camera_recorder_worker(cam_id: str, rtsp_url: str, record_24x7: bool, stop_
                 clean = line.strip()
                 if clean:
                     stderr_tail.append(clean)
-                    if len(stderr_tail) > 4:
+                    if len(stderr_tail) > 6:
                         stderr_tail.pop(0)
                     log(f"[{cam_id}:ffmpeg] {clean}")
             rc = proc.wait(timeout=10)
+            joined_err = " ".join(stderr_tail)
+            if use_mixer and rc != 0 and (time.monotonic() - started_at) < 10.0 and ("matches no streams" in joined_err or "Invalid argument" in joined_err):
+                log(f"[{cam_id}] Camera appears audio-less; falling back to single-input recorder.")
+                use_mixer = False
             with _state_lock:
                 _recorder_state[cam_id] = {"active": False, "last_error": stderr_tail[-1] if stderr_tail else f"exit({rc})"}
         except Exception as exc:
@@ -1144,6 +1212,7 @@ def _camera_recorder_worker(cam_id: str, rtsp_url: str, record_24x7: bool, stop_
                 proc.kill()
         stop_evt.wait(4.0)
 
+    v380_talk.stop_talkback_mixer(cam_id)
     with _state_lock:
         _recorder_state.pop(cam_id, None)
 
@@ -1306,6 +1375,119 @@ class PortalHandler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
+
+    def _ws_recv_exact(self, sock: socket.socket, n: int) -> Optional[bytes]:
+        buf = bytearray()
+        while len(buf) < n:
+            chunk = sock.recv(n - len(buf))
+            if not chunk:
+                return None
+            buf.extend(chunk)
+        return bytes(buf)
+
+    def _ws_send_frame(self, sock: socket.socket, opcode: int, payload: bytes) -> None:
+        header = bytearray([0x80 | (opcode & 0x0F)])
+        ln = len(payload)
+        if ln < 126:
+            header.append(ln)
+        elif ln < 65536:
+            header.append(126)
+            header.extend(ln.to_bytes(2, "big"))
+        else:
+            header.append(127)
+            header.extend(ln.to_bytes(8, "big"))
+        sock.sendall(bytes(header) + payload)
+
+    def _handle_v380_talk_ws(self, cid: str) -> None:
+        """Real-time RFC 6455 WebSocket handler (/api/cameras/<id>/talk/ws) for live V380 talkback."""
+        ws_key = (self.headers.get("Sec-WebSocket-Key") or "").strip()
+        if not ws_key:
+            self._send_json({"ok": False, "error": "Header Sec-WebSocket-Key hilang"}, 400)
+            return
+        store = load_store(CONFIG_DIR)
+        cam = next((c for c in store.get("cameras", []) if c["id"] == cid), None)
+        if not cam or cam.get("type") != "v380" or not (cam.get("ip") and cam.get("device_id") and cam.get("password")):
+            self._send_json({"ok": False, "error": "Kamera V380 tidak ditemukan atau belum dikonfigurasi"}, 404)
+            return
+
+        accept = base64.b64encode(
+            hashlib.sha1((ws_key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode("ascii")).digest()
+        ).decode("ascii")
+        sock = self.connection
+        self.close_connection = True
+        sock.sendall(
+            (
+                "HTTP/1.1 101 Switching Protocols\r\n"
+                "Upgrade: websocket\r\n"
+                "Connection: Upgrade\r\n"
+                f"Sec-WebSocket-Accept: {accept}\r\n\r\n"
+            ).encode("ascii")
+        )
+        sock.settimeout(25.0)
+
+        session = v380_talk.V380LiveTalkSession(
+            cid,
+            cam["ip"],
+            int(cam.get("port", 8800)),
+            int(cam["device_id"]),
+            str(cam.get("username", "admin")),
+            str(cam["password"]),
+        )
+        ok, msg = session.open()
+        try:
+            self._ws_send_frame(
+                sock,
+                0x01,
+                json.dumps({"ok": ok, "message": msg, "version": session.version}, ensure_ascii=False).encode("utf-8"),
+            )
+            if not ok:
+                self._ws_send_frame(sock, 0x08, b"")
+                return
+
+            while not _stop_event.is_set():
+                head = self._ws_recv_exact(sock, 2)
+                if head is None:
+                    break
+                b1, b2 = head[0], head[1]
+                opcode = b1 & 0x0F
+                masked = bool(b2 & 0x80)
+                length = b2 & 0x7F
+                if length == 126:
+                    ext = self._ws_recv_exact(sock, 2)
+                    if ext is None:
+                        break
+                    length = int.from_bytes(ext, "big")
+                elif length == 127:
+                    ext = self._ws_recv_exact(sock, 8)
+                    if ext is None:
+                        break
+                    length = int.from_bytes(ext, "big")
+                if length > 262144:
+                    break
+                mask_key = self._ws_recv_exact(sock, 4) if masked else None
+                if masked and mask_key is None:
+                    break
+                payload = self._ws_recv_exact(sock, length) if length else b""
+                if payload is None:
+                    break
+                if masked and mask_key and payload:
+                    payload = bytes(b ^ mask_key[i & 3] for i, b in enumerate(payload))
+
+                if opcode == 0x08:  # close
+                    try:
+                        self._ws_send_frame(sock, 0x08, b"")
+                    except OSError:
+                        pass
+                    break
+                if opcode == 0x09:  # ping
+                    self._ws_send_frame(sock, 0x0A, payload[:125])
+                    continue
+                if opcode == 0x02 and payload:  # binary 8kHz s16le PCM
+                    session.push_pcm(payload)
+        except (OSError, ssl.SSLError, BrokenPipeError, ConnectionResetError, TimeoutError):
+            pass
+        finally:
+            session.close()
 
     def _proxy_go2rtc_websocket(self, qs: dict[str, list[str]]) -> None:
         """Same-origin WebSocket proxy (/api/ws?src=<cam>) to internal go2rtc:1984 (enables wss:// over HTTPS)."""
@@ -1501,6 +1683,11 @@ class PortalHandler(BaseHTTPRequestHandler):
 
         if raw_path == "/api/ws" and (self.headers.get("Upgrade") or "").lower() == "websocket":
             self._proxy_go2rtc_websocket(qs)
+            return
+
+        m_talk_ws = re.fullmatch(r"/api/cameras/([a-z0-9_-]+)/talk/ws", raw_path)
+        if m_talk_ws and (self.headers.get("Upgrade") or "").lower() == "websocket":
+            self._handle_v380_talk_ws(m_talk_ws.group(1))
             return
 
         if raw_path == "/api/status":
@@ -1731,6 +1918,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                     str(cam.get("username", "admin")),
                     str(cam["password"]),
                     pcm,
+                    cam_id=cid,
                 )
                 self._send_json({"ok": ok, "message": msg}, 200 if ok else 502)
             except Exception as exc:
@@ -1769,6 +1957,7 @@ class PortalHandler(BaseHTTPRequestHandler):
                     str(cam.get("username", "admin")),
                     str(cam["password"]),
                     pcm,
+                    cam_id=cid,
                 )
                 self._send_json({"ok": ok, "message": msg}, 200 if ok else 502)
             except Exception as exc:

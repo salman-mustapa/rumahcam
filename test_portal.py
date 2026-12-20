@@ -169,6 +169,24 @@ class TestRumahCamVMS(unittest.TestCase):
         short_blk = enc.encode_block(b"\x00\x00" * 10)
         self.assertEqual(len(short_blk), 256)
 
+        # NIST AES-128-ECB test vector via libcrypto/openssl
+        key = bytes.fromhex("2b7e151628aed2a6abf7158809cf4f3c")
+        pt = bytes.fromhex("6bc1bee22e409f96e93d7e117393172a")
+        ct = v380_talk._aes_ecb_nopad(key, pt)
+        self.assertEqual(ct.hex(), "3ad77bb40d7a3660a89ecaf32466ef97")
+
+        # Per-camera TalkbackMixer + FFmpeg two-way recording command
+        mixer = v380_talk.CameraTalkbackMixer("testcam")
+        try:
+            self.assertGreater(mixer.port, 0)
+            mixer.push_pcm(b"\x10\x20" * 160)
+            cmd = server.build_ffmpeg_command("testcam", "rtsp://go2rtc:8556/testcam", True, mix_port=mixer.port)
+            joined = " ".join(cmd)
+            self.assertIn(f"tcp://127.0.0.1:{mixer.port}", joined)
+            self.assertIn("amix=inputs=2:duration=first:dropout_transition=0:normalize=0,asplit=2[a_hls][a_rec]", joined)
+        finally:
+            mixer.close()
+
         with tempfile.TemporaryDirectory() as tmp:
             cdir = Path(tmp)
             tls = server.ensure_tls_cert(cdir)
