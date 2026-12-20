@@ -2012,6 +2012,33 @@ class PortalHandler(BaseHTTPRequestHandler):
         self._send_json({"ok": ok, "message": msg}, 200 if ok else 404)
 
 
+class TLSThreadingHTTPServer(ThreadingHTTPServer):
+    """
+    ThreadingHTTPServer that performs TLS handshake inside each per-client worker
+    thread (with an 8s handshake timeout) so a stalled/half-open browser pre-connect
+    or cancelled self-signed cert dialog can NEVER deadlock the accept() loop.
+    """
+
+    def __init__(self, server_address: Tuple[str, int], RequestHandlerClass: Any, ssl_context: ssl.SSLContext) -> None:
+        self.ssl_context = ssl_context
+        super().__init__(server_address, RequestHandlerClass)
+
+    def process_request_thread(self, request: socket.socket, client_address: Any) -> None:
+        tls_sock: Optional[ssl.SSLSocket] = None
+        try:
+            request.settimeout(8.0)
+            tls_sock = self.ssl_context.wrap_socket(request, server_side=True, do_handshake_on_connect=False)
+            tls_sock.settimeout(8.0)
+            tls_sock.do_handshake()
+            super().process_request_thread(tls_sock, client_address)
+        except (ssl.SSLError, OSError, TimeoutError):
+            target = tls_sock if tls_sock is not None else request
+            try:
+                self.shutdown_request(target)
+            except OSError:
+                pass
+
+
 def ensure_tls_cert(config_dir: Path) -> Optional[Tuple[Path, Path]]:
     """Generate a persistent self-signed SAN TLS cert for LAN + Tailscale HTTPS microphone access."""
     cert_path = config_dir / "tls.crt"
@@ -2089,9 +2116,8 @@ def main() -> None:
             try:
                 ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
                 ctx.load_cert_chain(certfile=str(cert_path), keyfile=str(key_path))
-                https_server = ThreadingHTTPServer(("0.0.0.0", HTTPS_PORT), PortalHandler)
+                https_server = TLSThreadingHTTPServer(("0.0.0.0", HTTPS_PORT), PortalHandler, ctx)
                 https_server.daemon_threads = True
-                https_server.socket = ctx.wrap_socket(https_server.socket, server_side=True)
                 threading.Thread(target=https_server.serve_forever, name="https-server", daemon=True).start()
                 log(f"RumahCam HTTPS listening on 0.0.0.0:{HTTPS_PORT} (LAN=https://{LAN_IP}:{HTTPS_PORT})")
             except Exception as exc:

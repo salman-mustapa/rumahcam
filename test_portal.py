@@ -195,6 +195,26 @@ class TestRumahCamVMS(unittest.TestCase):
             self.assertTrue(crt.is_file() and key.is_file())
             self.assertEqual(key.stat().st_mode & 0o777, 0o600)
 
+            # Verify stalled non-TLS TCP pre-connect NEVER blocks subsequent HTTPS requests
+            import socket, ssl, threading, urllib.request
+            ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            ctx.load_cert_chain(certfile=str(crt), keyfile=str(key))
+            srv = server.TLSThreadingHTTPServer(("127.0.0.1", 0), server.PortalHandler, ctx)
+            srv.daemon_threads = True
+            port = srv.server_address[1]
+            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t.start()
+            stalled = socket.create_connection(("127.0.0.1", port), timeout=2.0)
+            try:
+                # Hold stalled TCP socket open without sending TLS ClientHello, then do real HTTPS GET
+                client_ctx = ssl._create_unverified_context()
+                with urllib.request.urlopen(f"https://127.0.0.1:{port}/healthz", context=client_ctx, timeout=3.0) as resp:
+                    self.assertEqual(resp.status, 200)
+            finally:
+                stalled.close()
+                srv.shutdown()
+                srv.server_close()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
