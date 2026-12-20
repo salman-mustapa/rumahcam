@@ -669,7 +669,11 @@ def list_recordings(
 ) -> dict[str, Any]:
     """Return recordings grouped by date (newest first), optionally filtered by camera_id."""
     current_ts = now_ts if now_ts is not None else time.time()
+    with _state_lock:
+        active_rec_cams = {cid for cid, st in _recorder_state.items() if st.get("active")}
+
     by_date: dict[str, list[dict[str, Any]]] = {}
+    newest_by_cam: dict[str, Tuple[Tuple[str, str, str], dict[str, Any], float]] = {}
     total_bytes = 0
     total_clips = 0
 
@@ -690,8 +694,8 @@ def list_recordings(
                 total_clips += 1
                 m = CLIP_TIME_RE.search(f.name)
                 time_label = f"{m.group(1)}:{m.group(2)}:{m.group(3)}" if m else datetime.fromtimestamp(st.st_mtime).strftime("%H:%M:%S")
-                is_active = (current_ts - st.st_mtime) < 12.0
-                by_date.setdefault(d.name, []).append({
+                is_active = (current_ts - st.st_mtime) < 45.0
+                entry = {
                     "camera_id": cid,
                     "name": f.name,
                     "date": d.name,
@@ -699,9 +703,22 @@ def list_recordings(
                     "size_bytes": st.st_size,
                     "size_mb": round(st.st_size / (1024 * 1024), 2),
                     "recording": is_active,
+                    "status": "recording" if is_active else "saved",
                     "play_url": f"/api/recordings/play/{cid}/{d.name}/{f.name}",
                     "download_url": f"/api/recordings/download/{cid}/{d.name}/{f.name}",
-                })
+                }
+                by_date.setdefault(d.name, []).append(entry)
+                sort_key = (d.name, time_label, f.name)
+                prev = newest_by_cam.get(cid)
+                if prev is None or sort_key > prev[0]:
+                    newest_by_cam[cid] = (sort_key, entry, st.st_mtime)
+
+    # Guarantee the newest clip of an actively recording camera stays marked "recording"
+    # even between FFmpeg fragmented-MP4 keyframe flushes (up to 180s window).
+    for cid, (_, entry, mtime) in newest_by_cam.items():
+        if cid in active_rec_cams and (current_ts - mtime) < 180.0:
+            entry["recording"] = True
+            entry["status"] = "recording"
 
     dates_out: list[dict[str, Any]] = []
     for date_str in sorted(by_date.keys(), reverse=True):
@@ -885,36 +902,43 @@ def clip_finalizer_loop() -> None:
             now_ts = time.time()
             store = load_store(CONFIG_DIR)
             cam_names = {c["id"]: c["name"] for c in store.get("cameras", [])}
+            with _state_lock:
+                active_rec_cams = {cid for cid, st in _recorder_state.items() if st.get("active")}
             for cid, parent_dir in _iter_camera_recording_dirs(RECORDINGS_DIR, None):
+                cam_files: list[Tuple[str, Path]] = []
                 for d in sorted(parent_dir.iterdir(), key=lambda p: p.name):
                     if not d.is_dir() or not DATE_RE.fullmatch(d.name):
                         continue
                     for f in sorted(d.iterdir(), key=lambda x: x.name):
-                        if not f.is_file() or not CLIP_RE.fullmatch(f.name):
-                            continue
-                        rel_key = f"{cid}/{d.name}/{f.name}"
-                        legacy_key = f"{d.name}/{f.name}"
-                        if rel_key in processed or legacy_key in processed:
-                            continue
-                        try:
-                            st = f.stat()
-                        except OSError:
-                            continue
-                        if st.st_size < 16384 or (now_ts - st.st_mtime) < 25.0:
-                            continue
+                        if f.is_file() and CLIP_RE.fullmatch(f.name):
+                            cam_files.append((d.name, f))
+                newest_path = cam_files[-1][1] if cam_files else None
+                for date_str, f in cam_files:
+                    rel_key = f"{cid}/{date_str}/{f.name}"
+                    legacy_key = f"{date_str}/{f.name}"
+                    if rel_key in processed or legacy_key in processed:
+                        continue
+                    try:
+                        st = f.stat()
+                    except OSError:
+                        continue
+                    # Never prematurely finalize the active newest segment while recorder is live
+                    min_idle = 120.0 if (f == newest_path and cid in active_rec_cams) else 45.0
+                    if st.st_size < 16384 or (now_ts - st.st_mtime) < min_idle:
+                        continue
 
-                        is_new_since_boot = st.st_mtime >= (_BOOT_TS - 5.0)
-                        t0 = time.time()
-                        ok = remux_faststart(f)
-                        log(f"Finalized {rel_key} (+faststart={'ok' if ok else 'skip'}, {time.time() - t0:.2f}s)")
-                        processed.add(rel_key)
-                        save_processed()
+                    is_new_since_boot = st.st_mtime >= (_BOOT_TS - 5.0)
+                    t0 = time.time()
+                    ok = remux_faststart(f)
+                    log(f"Finalized {rel_key} (+faststart={'ok' if ok else 'skip'}, {time.time() - t0:.2f}s)")
+                    processed.add(rel_key)
+                    save_processed()
 
-                        if is_new_since_boot and store["settings"].get("telegram_notify", True) and TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID:
-                            inv = list_recordings(RECORDINGS_DIR)
-                            msg = format_clip_telegram_alert(f, d.name, inv, cam_names.get(cid, cid))
-                            sent, info = send_telegram_message(msg)
-                            log(f"Telegram clip alert ({rel_key}): {info if sent else 'ERR ' + info}")
+                    if is_new_since_boot and store["settings"].get("telegram_notify", True) and TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID:
+                        inv = list_recordings(RECORDINGS_DIR)
+                        msg = format_clip_telegram_alert(f, date_str, inv, cam_names.get(cid, cid))
+                        sent, info = send_telegram_message(msg)
+                        log(f"Telegram clip alert ({rel_key}): {info if sent else 'ERR ' + info}")
         except Exception as exc:
             log(f"Clip finalizer error: {exc}")
         _stop_event.wait(15.0)

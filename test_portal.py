@@ -106,6 +106,22 @@ class TestRumahCamVMS(unittest.TestCase):
             self.assertIsNotNone(server.resolve_recording_file(root, "cam1", "2026-12-18", "cam1_08-00-00.mp4"))
             self.assertIsNotNone(server.resolve_recording_file(root, "cam2", "2026-12-19", "cam2_10-30-00.mp4"))
 
+            # Verify active recording state keeps newest clip marked recording=True between keyframe flushes
+            with server._state_lock:
+                server._recorder_state["cam1"] = {"active": True, "last_error": ""}
+            try:
+                inv_active = server.list_recordings(root, camera_id="cam1", now_ts=datetime.now().timestamp() + 70)
+                c1_clips = inv_active["dates"][0]["clips"]
+                self.assertTrue(c1_clips[0]["recording"])
+                self.assertEqual(c1_clips[0]["status"], "recording")
+                # Older clip on previous date must remain saved
+                old_clips = inv_active["dates"][1]["clips"]
+                self.assertFalse(old_clips[0]["recording"])
+                self.assertEqual(old_clips[0]["status"], "saved")
+            finally:
+                with server._state_lock:
+                    server._recorder_state.pop("cam1", None)
+
     def test_retention_cleanup_across_cameras(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

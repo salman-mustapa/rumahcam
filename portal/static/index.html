@@ -36,10 +36,15 @@
     }
 
     * { box-sizing: border-box; }
+    html { font-size: 16px; }
+    /* Smoothly scale UI proportions when browser is zoomed out (50%, 33%, 20%) so layout stays ~85-95% of screen like 100% default */
+    @media (min-width: 2100px) {
+      html { font-size: clamp(16px, 0.84vw, 82px); }
+    }
     html, body {
       margin: 0; padding: 0; background: var(--bg); color: var(--text);
       font-family: var(--font-sans); -webkit-font-smoothing: antialiased;
-      min-height: 100vh; width: 100%; overflow-x: clip;
+      min-height: 100dvh; width: 100%; overflow-x: clip;
     }
     button { font-family: inherit; cursor: pointer; border: none; background: none; color: inherit; }
 
@@ -50,54 +55,54 @@
       border-bottom: 1px solid var(--border-soft);
     }
     .topbar-inner {
-      max-width: 1680px; margin: 0 auto; padding: 10px 16px;
-      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      width: 96%; max-width: none; margin: 0 auto; padding: 0.55rem 0.5rem;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; flex-wrap: wrap;
     }
-    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
     .brand-mark {
-      width: 34px; height: 34px; border-radius: 10px;
+      width: 2.1rem; height: 2.1rem; border-radius: 0.6rem;
       background: linear-gradient(145deg, #17273b, #0f1722);
       border: 1px solid var(--border); display: grid; place-items: center; flex-shrink: 0;
     }
-    .brand-title { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
-    .brand-sub { font-size: 11px; color: var(--muted); font-family: var(--font-mono); }
+    .brand-title { font-size: 0.95rem; font-weight: 700; letter-spacing: -0.01em; }
+    .brand-sub { font-size: 0.7rem; color: var(--muted); font-family: var(--font-mono); }
 
-    .toolbar-mid, .toolbar-right { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .toolbar-mid, .toolbar-right { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
 
     .grid-switcher {
       display: inline-flex; background: #0d1219; border: 1px solid var(--border);
-      border-radius: 10px; padding: 3px; gap: 2px;
+      border-radius: 0.6rem; padding: 0.2rem; gap: 0.15rem;
     }
     .grid-btn {
-      padding: 5px 9px; border-radius: 7px; font-size: 12px; font-weight: 600;
+      padding: 0.3rem 0.55rem; border-radius: 0.45rem; font-size: 0.75rem; font-weight: 600;
       font-family: var(--font-mono); color: var(--muted); transition: all 0.15s ease;
     }
     .grid-btn:hover { color: var(--text); background: var(--surface-alt); }
     .grid-btn.active { background: var(--play-soft); color: #bae6fd; }
 
     .pill {
-      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
-      border-radius: 999px; font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 0.38rem; padding: 0.32rem 0.65rem;
+      border-radius: 999px; font-size: 0.75rem; font-weight: 600;
       background: var(--surface); border: 1px solid var(--border);
     }
     .pill.mono { font-family: var(--font-mono); font-weight: 500; color: var(--muted); }
     .pill.live { background: var(--live-soft); border-color: rgba(16, 185, 129, 0.35); color: #6ee7b7; }
     .pill.warn { background: var(--warn-soft); border-color: rgba(245, 158, 11, 0.35); color: #fcd34d; }
 
-    .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex-shrink: 0; }
+    .dot { width: 0.45rem; height: 0.45rem; border-radius: 50%; background: currentColor; flex-shrink: 0; }
     .dot.pulse { animation: pulse 1.8s ease-in-out infinite; }
     @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
 
     .btn {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 7px 12px; border-radius: var(--radius-sm); font-size: 12px; font-weight: 600;
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.38rem;
+      padding: 0.44rem 0.72rem; border-radius: var(--radius-sm); font-size: 0.76rem; font-weight: 600;
       background: var(--surface-alt); border: 1px solid var(--border); color: var(--text);
       transition: background 0.15s ease, border-color 0.15s ease;
     }
     .btn:hover { background: #222d3d; border-color: #34455d; }
     .btn-primary {
-      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-      padding: 8px 14px; border-radius: var(--radius-sm); font-size: 13px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.38rem;
+      padding: 0.48rem 0.85rem; border-radius: var(--radius-sm); font-size: 0.8rem; font-weight: 700;
       background: var(--live); color: #052e1f;
     }
     .btn-primary:hover { filter: brightness(1.08); }
@@ -108,17 +113,17 @@
     .btn-sound.active { background: var(--live-soft); border-color: rgba(16, 185, 129, 0.45); color: #6ee7b7; }
 
     /* Discovered Alert Strip */
-    .discover-strip { max-width: 1680px; margin: 12px auto 0; padding: 0 16px; display: none; }
+    .discover-strip { width: 96%; max-width: none; margin: 0.7rem auto 0; padding: 0 0.5rem; display: none; }
     .discover-strip.visible { display: block; }
     .discover-card {
       background: linear-gradient(90deg, rgba(56, 189, 248, 0.12), rgba(18, 24, 33, 0.96));
       border: 1px solid rgba(56, 189, 248, 0.35); border-radius: var(--radius);
-      padding: 12px 15px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+      padding: 0.75rem 0.95rem; display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; flex-wrap: wrap;
     }
-    .discover-chips { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .discover-chips { display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
 
     /* Multi-View Grid Container */
-    .wall-wrap { max-width: 1680px; margin: 0 auto; padding: 14px 16px 24px; display: none; }
+    .wall-wrap { width: 96%; max-width: none; margin: 0 auto; padding: 0.85rem 0.5rem 1.5rem; display: none; }
     .wall-wrap.active { display: block; }
 
     .wall-head {
@@ -204,47 +209,47 @@
       text-align: center; padding: 10px; gap: 6px;
     }
 
-    /* Single View Workspace */
+    /* Single View Workspace — fluid across 20% to 150% zoom */
     .single-wrap {
-      max-width: 1600px; margin: 0 auto; padding: 10px 14px;
-      display: none; grid-template-columns: minmax(0, 1fr) clamp(270px, 24vw, 350px); gap: 12px; align-items: start;
+      width: 96%; max-width: none; margin: 0 auto; padding: 0.65rem 0.5rem;
+      display: none; grid-template-columns: minmax(0, 1fr) clamp(17.5rem, 23vw, 26vw); gap: 0.85rem; align-items: start;
     }
     .single-wrap.active { display: grid; }
     @media (max-width: 980px) {
-      .single-wrap.active { grid-template-columns: 1fr; padding: 10px; gap: 10px; }
+      .single-wrap.active { width: 100%; grid-template-columns: 1fr; padding: 0.6rem; gap: 0.65rem; }
     }
 
     .single-header {
-      display: flex; align-items: center; justify-content: space-between; gap: 8px;
-      flex-wrap: wrap; margin-bottom: 6px;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.5rem;
+      flex-wrap: wrap; margin-bottom: 0.35rem;
     }
     .cam-select {
-      padding: 6px 10px; border-radius: 9px; background: var(--surface);
+      padding: 0.4rem 0.65rem; border-radius: 0.55rem; background: var(--surface);
       border: 1px solid var(--border); color: var(--text); font-family: inherit;
-      font-size: 12.5px; font-weight: 600; max-width: 100%;
+      font-size: 0.8rem; font-weight: 600; max-width: 100%;
     }
 
-    .stage-col { display: flex; flex-direction: column; gap: 9px; min-width: 0; }
+    .stage-col { display: flex; flex-direction: column; gap: 0.55rem; min-width: 0; }
     .video-shell {
       background: #06080b; border: 1px solid var(--border); border-radius: var(--radius);
       overflow: hidden; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
     }
 
-    /* Stage container that enters Fullscreen (keeps overlays + FAB PTZ visible!) */
+    /* Stage container that enters Fullscreen (keeps floating Quick-Dock + PTZ FAB visible!) */
     .video-frame {
       position: relative; width: 100%; aspect-ratio: 16 / 9;
-      max-height: calc(100dvh - 215px); min-height: 210px;
+      max-height: calc(100dvh - 13.5rem); min-height: 13rem;
       background: radial-gradient(circle at center, #111824 0%, #06080b 75%);
       overflow: hidden;
     }
     @media (max-width: 980px) {
-      .video-frame { max-height: 52dvh; }
+      .video-frame { max-height: 50dvh; }
     }
-    .video-frame:fullscreen {
-      width: 100vw; height: 100vh; max-height: none; aspect-ratio: auto; background: #000;
-    }
-    .video-frame:-webkit-full-screen {
-      width: 100vw; height: 100vh; max-height: none; aspect-ratio: auto; background: #000;
+    .video-frame:fullscreen,
+    .video-frame:-webkit-full-screen,
+    .video-frame.pseudo-fs {
+      position: fixed; inset: 0; z-index: 120;
+      width: 100vw; height: 100dvh; max-height: none; aspect-ratio: auto; background: #000;
     }
     video#singlePlayer {
       position: absolute; top: 0; left: 0; right: 0; bottom: 0;
@@ -289,23 +294,85 @@
     }
     .video-placeholder.hidden { opacity: 0; pointer-events: none; }
 
-    /* Floating Action Button (FAB) Controls — ONLY visible in Fullscreen Mode! */
+    /* Fullscreen Floating Quick-Dock (ALWAYS visible over fullscreen video — Voice, Sound, Zoom, Foto, Exit) */
+    .fs-quick-dock {
+      position: absolute;
+      left: max(14px, env(safe-area-inset-left));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      z-index: 21;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px;
+      max-width: calc(100% - 130px);
+      overflow-x: auto;
+      scrollbar-width: none;
+      border-radius: 999px;
+      background: rgba(10, 15, 22, 0.78);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+    }
+    .fs-quick-dock::-webkit-scrollbar { display: none; }
+    .video-frame:fullscreen .fs-quick-dock,
+    .video-frame:-webkit-full-screen .fs-quick-dock,
+    .video-frame.pseudo-fs .fs-quick-dock {
+      display: inline-flex;
+    }
+
+    .fs-pill-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 7px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+      background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text); white-space: nowrap; flex-shrink: 0;
+      transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease;
+    }
+    .fs-pill-btn:hover { background: rgba(56, 189, 248, 0.28); border-color: var(--play); }
+    .fs-pill-btn:active { transform: scale(0.95); }
+    .fs-pill-btn.active { background: rgba(16, 185, 129, 0.3); border-color: rgba(16, 185, 129, 0.6); color: #6ee7b7; }
+    .fs-pill-btn.mic-btn.active { background: rgba(244, 63, 94, 0.32); border-color: rgba(244, 63, 94, 0.65); color: #fda4af; animation: pulse 1.4s ease-in-out infinite; }
+    .fs-pill-btn.danger { background: rgba(244, 63, 94, 0.24); border-color: rgba(244, 63, 94, 0.5); color: #fda4af; }
+    .fs-zoom-group {
+      display: inline-flex; align-items: center; gap: 2px; padding: 2px;
+      border-radius: 999px; background: rgba(15, 23, 42, 0.85); border: 1px solid rgba(255, 255, 255, 0.12);
+      flex-shrink: 0;
+    }
+    .fs-zoom-btn {
+      min-width: 30px; height: 28px; padding: 0 7px; border-radius: 999px;
+      font-size: 12px; font-weight: 700; color: var(--text); display: inline-flex; align-items: center; justify-content: center;
+    }
+    .fs-zoom-btn:hover { background: rgba(56, 189, 248, 0.28); color: #bae6fd; }
+
+    /* Compact PTZ & Hardware FAB — bottom-right, cleanly separated from Quick-Dock */
     .fab-ptz-wrap {
-      position: absolute; right: 18px; bottom: 64px; z-index: 20;
-      display: none; flex-direction: column; align-items: flex-end; gap: 10px;
+      position: absolute;
+      right: max(14px, env(safe-area-inset-right));
+      bottom: max(16px, env(safe-area-inset-bottom));
+      z-index: 22;
+      display: none; flex-direction: column; align-items: flex-end; gap: 8px;
     }
     .video-frame:fullscreen .fab-ptz-wrap,
-    .video-frame:-webkit-full-screen .fab-ptz-wrap {
+    .video-frame:-webkit-full-screen .fab-ptz-wrap,
+    .video-frame.pseudo-fs .fab-ptz-wrap {
       display: flex;
     }
 
     .fab-panel {
-      display: none; flex-direction: column; gap: 10px; padding: 13px; width: 256px;
-      border-radius: 16px; background: rgba(11, 16, 23, 0.9);
+      display: none; flex-direction: column; gap: 9px; padding: 12px; width: 236px;
+      max-height: calc(100dvh - 110px); overflow-y: auto;
+      border-radius: 16px; background: rgba(11, 16, 23, 0.92);
       backdrop-filter: blur(14px); border: 1px solid rgba(255, 255, 255, 0.16);
       box-shadow: 0 16px 40px rgba(0, 0, 0, 0.65);
     }
     .fab-panel.open { display: flex; }
+
+    @media (max-width: 640px) {
+      .fs-quick-dock { left: 8px; bottom: 12px; gap: 4px; padding: 5px 6px; max-width: calc(100% - 104px); }
+      .fs-pill-btn { padding: 6px 9px; font-size: 11px; }
+      .fab-ptz-wrap { right: 8px; bottom: 12px; }
+      .fab-trigger { padding: 9px 12px !important; font-size: 11.5px !important; }
+      .fab-panel { width: 214px; padding: 10px; }
+    }
 
     .fab-sec-title {
       font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em;
@@ -349,29 +416,29 @@
 
     /* Media & Control Bars */
     .media-bar {
-      padding: 8px 11px; background: var(--surface); border-top: 1px solid var(--border-soft);
-      display: flex; align-items: center; justify-content: space-between; gap: 6px; flex-wrap: wrap;
+      padding: 0.5rem 0.7rem; background: var(--surface); border-top: 1px solid var(--border-soft);
+      display: flex; align-items: center; justify-content: space-between; gap: 0.4rem; flex-wrap: wrap;
     }
-    .media-group { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
-    .media-bar .btn { padding: 6px 9px; font-size: 11.5px; white-space: nowrap; }
-    input[type="range"]#volumeSlider { width: 64px; accent-color: var(--live); cursor: pointer; }
+    .media-group { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+    .media-bar .btn { padding: 0.38rem 0.6rem; font-size: 0.73rem; white-space: nowrap; }
+    input[type="range"]#volumeSlider { width: 4rem; accent-color: var(--live); cursor: pointer; }
 
     .control-panel {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      padding: 8px 11px; display: flex; align-items: center; justify-content: space-between;
-      gap: 8px 10px; flex-wrap: wrap;
+      padding: 0.5rem 0.7rem; display: flex; align-items: center; justify-content: space-between;
+      gap: 0.5rem 0.65rem; flex-wrap: wrap;
     }
     .control-section {
-      display: inline-flex; align-items: center; gap: 5px; flex-wrap: nowrap; white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 0.32rem; flex-wrap: nowrap; white-space: nowrap;
     }
-    .control-label { font-size: 11px; font-weight: 600; color: var(--muted); }
-    .control-panel .btn { padding: 5px 8px; font-size: 11.5px; white-space: nowrap; }
-    .seg-group { display: inline-flex; background: #0e131a; border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
-    .seg-btn { padding: 4px 7px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+    .control-label { font-size: 0.7rem; font-weight: 600; color: var(--muted); }
+    .control-panel .btn { padding: 0.32rem 0.52rem; font-size: 0.73rem; white-space: nowrap; }
+    .seg-group { display: inline-flex; background: #0e131a; border: 1px solid var(--border); border-radius: 0.5rem; padding: 0.15rem; gap: 0.15rem; }
+    .seg-btn { padding: 0.26rem 0.48rem; border-radius: 0.38rem; font-size: 0.73rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
     .seg-btn:hover { color: var(--text); background: var(--surface-alt); }
     .seg-btn.active { background: var(--play-soft); color: #bae6fd; }
     .icon-btn {
-      width: 29px; height: 29px; border-radius: 8px; background: var(--surface-alt);
+      width: 1.85rem; height: 1.85rem; border-radius: 0.5rem; background: var(--surface-alt);
       border: 1px solid var(--border); display: grid; place-items: center; color: var(--text); flex-shrink: 0;
     }
     .icon-btn:hover { background: #222d3d; border-color: #3a4c66; }
@@ -379,39 +446,77 @@
     /* Archive Panel */
     .archive-panel {
       background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-      display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 78px);
+      display: flex; flex-direction: column; overflow: hidden; max-height: calc(100dvh - 5.2rem);
     }
     @media (max-width: 980px) { .archive-panel { max-height: none; } }
-    .archive-head { padding: 14px 16px 12px; border-bottom: 1px solid var(--border-soft); }
-    .archive-title-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 10px; }
-    .archive-title { font-size: 14px; font-weight: 700; }
-    .archive-sub { font-size: 12px; color: var(--muted); font-family: var(--font-mono); }
-    .storage-bar { height: 5px; border-radius: 999px; background: #0d1219; overflow: hidden; margin-bottom: 12px; }
+    .archive-head { padding: 0.85rem 0.95rem 0.7rem; border-bottom: 1px solid var(--border-soft); }
+    .archive-title-row { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.6rem; }
+    .archive-title { font-size: 0.88rem; font-weight: 700; display: inline-flex; align-items: center; gap: 0.45rem; }
+    .archive-sub { font-size: 0.74rem; color: var(--muted); font-family: var(--font-mono); }
+    .storage-bar { height: 0.32rem; border-radius: 999px; background: #0d1219; overflow: hidden; margin-bottom: 0.7rem; }
     .storage-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--live), var(--play)); transition: width 0.35s ease; }
-    .date-tabs { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+    .date-tabs { display: flex; gap: 0.38rem; overflow-x: auto; padding-bottom: 0.15rem; }
     .date-tab {
-      flex-shrink: 0; padding: 5px 10px; border-radius: 8px; font-size: 12px; font-weight: 600;
+      flex-shrink: 0; padding: 0.32rem 0.62rem; border-radius: 0.5rem; font-size: 0.74rem; font-weight: 600;
       color: var(--muted); background: #0e131a; border: 1px solid var(--border);
     }
     .date-tab.active { background: var(--play-soft); border-color: rgba(56, 189, 248, 0.45); color: #bae6fd; }
-    .clip-list { overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 7px; min-height: 180px; }
+    .clip-list { overflow-y: auto; padding: 0.6rem; display: flex; flex-direction: column; gap: 0.42rem; min-height: 11rem; }
     .clip-item {
-      display: flex; align-items: center; justify-content: space-between; gap: 10px;
-      padding: 9px 11px; border-radius: var(--radius-sm); background: #0e131a; border: 1px solid transparent;
+      display: flex; align-items: center; justify-content: space-between; gap: 0.6rem;
+      padding: 0.55rem 0.68rem; border-radius: var(--radius-sm); background: #0e131a; border: 1px solid transparent;
     }
     .clip-item:hover { background: var(--surface-alt); border-color: var(--border); }
     .clip-item.playing { background: var(--play-soft); border-color: rgba(56, 189, 248, 0.45); }
+    .clip-item.recording-now { border-color: rgba(244, 63, 94, 0.42); background: rgba(244, 63, 94, 0.06); }
     .clip-info { min-width: 0; cursor: pointer; flex: 1; }
-    .clip-time { display: flex; align-items: center; gap: 7px; font-family: var(--font-mono); font-size: 13px; font-weight: 600; }
-    .clip-meta { margin-top: 2px; font-size: 12px; color: var(--muted); }
-    .rec-tag { font-family: var(--font-sans); font-size: 10px; font-weight: 700; padding: 2px 6px; border-radius: 999px; background: var(--danger-soft); color: #fda4af; }
-    .clip-actions { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
-    .clip-btn {
-      padding: 5px 9px; border-radius: 8px; font-size: 12px; font-weight: 600;
-      background: var(--surface-alt); border: 1px solid var(--border); color: var(--text);
-      text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    .clip-time { display: flex; align-items: center; gap: 0.42rem; flex-wrap: wrap; font-family: var(--font-mono); font-size: 0.8rem; font-weight: 600; }
+    .clip-meta { margin-top: 0.15rem; font-size: 0.72rem; color: var(--muted); }
+    .rec-tag {
+      display: inline-flex; align-items: center; gap: 0.28rem;
+      font-family: var(--font-sans); font-size: 0.64rem; font-weight: 700; padding: 0.12rem 0.45rem;
+      border-radius: 999px; background: var(--danger-soft); border: 1px solid rgba(244, 63, 94, 0.45); color: #fda4af;
     }
-    .empty-state { padding: 32px 14px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .saved-tag {
+      display: inline-flex; align-items: center; gap: 0.25rem;
+      font-family: var(--font-sans); font-size: 0.62rem; font-weight: 600; padding: 0.1rem 0.4rem;
+      border-radius: 999px; background: var(--live-soft); color: #6ee7b7;
+    }
+    .play-tag {
+      display: inline-flex; align-items: center; gap: 0.25rem;
+      font-family: var(--font-sans); font-size: 0.62rem; font-weight: 700; padding: 0.1rem 0.42rem;
+      border-radius: 999px; background: var(--play-soft); border: 1px solid rgba(56, 189, 248, 0.5); color: #bae6fd;
+    }
+    .clip-actions { display: flex; align-items: center; gap: 0.32rem; flex-shrink: 0; }
+    .clip-btn {
+      padding: 0.32rem 0.56rem; border-radius: 0.5rem; font-size: 0.73rem; font-weight: 600;
+      background: var(--surface-alt); border: 1px solid var(--border); color: var(--text);
+      text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem;
+    }
+    .empty-state { padding: 2rem 0.9rem; text-align: center; color: var(--muted); font-size: 0.8rem; line-height: 1.6; }
+
+    /* Modal Quick-Scan Discovery Box */
+    .modal-scan-box {
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.09), rgba(13, 18, 25, 0.96));
+      border: 1px solid rgba(56, 189, 248, 0.32); border-radius: var(--radius-sm);
+      padding: 0.75rem; display: flex; flex-direction: column; gap: 0.6rem;
+    }
+    .modal-scan-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; }
+    .modal-scan-list { display: flex; flex-direction: column; gap: 0.5rem; }
+    .scan-dev-card {
+      background: #0b1017; border: 1px solid var(--border); border-radius: 0.6rem;
+      padding: 0.6rem 0.7rem; display: flex; flex-direction: column; gap: 0.45rem;
+    }
+    .scan-dev-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+    .scan-dev-inline { display: flex; gap: 0.4rem; flex-wrap: wrap; align-items: center; }
+    .scan-dev-inline input {
+      flex: 1 1 7.5rem; min-width: 0; padding: 0.4rem 0.55rem; border-radius: 0.45rem;
+      border: 1px solid var(--border); background: #111824; color: var(--text); font-size: 0.76rem;
+    }
+    .scan-divider {
+      display: flex; align-items: center; gap: 0.6rem; font-size: 0.72rem; color: var(--muted);
+    }
+    .scan-divider::before, .scan-divider::after { content: ""; flex: 1; height: 1px; background: var(--border-soft); }
 
     /* Modals */
     .modal-backdrop {
@@ -478,7 +583,7 @@
     }
     .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
-    svg.ico { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+    svg.ico { width: 0.95rem; height: 0.95rem; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
   </style>
 </head>
 <body>
@@ -586,7 +691,20 @@
             <div style="font-size:13px;color:var(--muted);max-width:420px" id="placeholderDesc">Menyambungkan aliran video HD &amp; suara dari kamera.</div>
           </div>
 
-          <!-- Floating Action Button (FAB) All-in-One Controls — ONLY visible in Fullscreen Mode! -->
+          <!-- Fullscreen Always-Visible Floating Quick-Dock (Suara, Bicara, Zoom, Foto, Keluar) -->
+          <div class="fs-quick-dock" id="fsQuickDock" role="toolbar" aria-label="Kontrol cepat layar penuh">
+            <button type="button" class="fs-pill-btn" id="fabSoundBtn" title="Aktifkan / bisukan suara kamera">Suara Off</button>
+            <button type="button" class="fs-pill-btn mic-btn" data-mic-toggle="1" title="Bicara ke speaker kamera">Bicara</button>
+            <div class="fs-zoom-group" title="Zoom digital">
+              <button type="button" class="fs-zoom-btn" data-zoom="out" title="Perkecil">−</button>
+              <button type="button" class="fs-zoom-btn" data-zoom="reset" id="fabZoomVal" title="Reset 1.0x">1.0×</button>
+              <button type="button" class="fs-zoom-btn" data-zoom="in" title="Perbesar">+</button>
+            </div>
+            <button type="button" class="fs-pill-btn" id="fabSnapBtn" title="Ambil foto">Foto</button>
+            <button type="button" class="fs-pill-btn danger" id="fabExitFsBtn" title="Keluar layar penuh">✕ Keluar</button>
+          </div>
+
+          <!-- Compact PTZ & Hardware FAB (Bottom-Right, only opens Arah/Lampu/Tampilan/Sirene) -->
           <div class="fab-ptz-wrap" id="fabPtzWrap">
             <div class="fab-panel" id="fabPanel">
               <div id="fabPtzBlock">
@@ -604,17 +722,6 @@
                 </div>
               </div>
 
-              <div>
-                <div class="fab-sec-title" style="margin-bottom:5px">Zoom Digital &amp; Suara</div>
-                <div class="fab-quick-row">
-                  <button type="button" class="fab-mini" data-zoom="out">Zoom −</button>
-                  <button type="button" class="fab-mini" data-zoom="reset" id="fabZoomVal">1.0×</button>
-                  <button type="button" class="fab-mini" data-zoom="in">Zoom +</button>
-                  <button type="button" class="fab-mini" id="fabSoundBtn">Suara</button>
-                  <button type="button" class="fab-mini" data-mic-toggle="1">Bicara</button>
-                </div>
-              </div>
-
               <div id="fabHwBlock">
                 <div class="fab-sec-title" style="margin-bottom:5px">Lampu, Tampilan &amp; Sirene</div>
                 <div class="fab-quick-row">
@@ -629,23 +736,19 @@
                   <button type="button" class="fab-mini" data-image="flip">Balik</button>
                 </div>
                 <div class="fab-quick-row" style="margin-top:5px">
+                  <button type="button" class="fab-mini" id="fabTalkTestBtn">Tes Speaker</button>
                   <button type="button" class="fab-mini danger" data-siren="on">Sirene 10d</button>
-                  <button type="button" class="fab-mini" data-siren="off">Matikan</button>
+                  <button type="button" class="fab-mini" data-siren="off">Off</button>
                 </div>
               </div>
-
-              <div class="fab-quick-row" style="padding-top:4px;border-top:1px solid var(--border-soft)">
-                <button type="button" class="fab-mini" id="fabSnapBtn">Ambil Foto</button>
-                <button type="button" class="fab-mini danger" id="fabExitFsBtn">Keluar Penuh</button>
-              </div>
             </div>
-            <button type="button" class="fab-trigger" id="fabTrigger" title="Buka semua kontrol kamera di layar penuh">
-              <svg class="ico" style="width:18px;height:18px" viewBox="0 0 24 24">
+            <button type="button" class="fab-trigger" id="fabTrigger" title="Buka kontrol arah kamera &amp; lampu">
+              <svg class="ico" style="width:17px;height:17px" viewBox="0 0 24 24">
                 <polyline points="5 9 2 12 5 15"/><polyline points="9 5 12 2 15 5"/>
                 <polyline points="15 19 12 22 9 19"/><polyline points="19 9 22 12 19 15"/>
                 <line x1="2" y1="12" x2="22" y2="12"/><line x1="12" y1="2" x2="12" y2="22"/>
               </svg>
-              <span>Kontrol</span>
+              <span>PTZ</span>
             </button>
           </div>
         </div>
@@ -744,6 +847,20 @@
       <form id="camForm">
         <div class="modal-body">
           <input type="hidden" id="cEditId" value="">
+
+          <!-- Quick LAN Scan & 1-Click Add (shown when adding a new camera from Grid or Topbar) -->
+          <div class="modal-scan-box" id="modalScanBox" style="display:none">
+            <div class="modal-scan-head">
+              <div>
+                <div style="font-size:0.82rem;font-weight:700;color:#7dd3fc">Scan Kamera di Jaringan (Otomatis)</div>
+                <div style="font-size:0.7rem;color:var(--muted)" id="modalScanHint">Deteksi kamera V380 &amp; RTSP di LAN lalu tambah langsung ke grid.</div>
+              </div>
+              <button type="button" class="btn" id="modalScanBtn">Scan Ulang</button>
+            </div>
+            <div class="modal-scan-list" id="modalScanList"></div>
+          </div>
+          <div class="scan-divider" id="modalScanDivider" style="display:none">atau isi manual</div>
+
           <div class="form-grid">
             <div class="field full">
               <label for="cName">Nama Kamera</label>
@@ -1172,7 +1289,7 @@
         if (!entry) {
           const slot = document.createElement("div");
           slot.className = "cam-tile empty-slot";
-          slot.innerHTML = `<span class="slot-ch">CH ${chNum}</span><span class="slot-add">+ Tambah Kamera</span>`;
+          slot.innerHTML = `<span class="slot-ch">CH ${chNum}</span><span class="slot-add">+ Scan / Tambah</span>`;
           slot.addEventListener("click", () => openCamModal(null));
           grid.appendChild(slot);
           continue;
@@ -1310,8 +1427,9 @@
         sel.appendChild(opt);
       }
 
-      document.getElementById("archiveTitle").textContent = `Arsip · ${cur.name}`;
+      document.getElementById("archiveTitle").innerHTML = `Arsip · ${cur.name}${cur.recording_active ? ' <span class="rec-tag"><span class="dot pulse"></span> Merekam</span>' : ''}`;
       const isV380 = cur.type === "v380";
+      document.getElementById("fabPtzWrap").style.visibility = isV380 ? "visible" : "hidden";
       document.getElementById("fabPtzBlock").style.display = isV380 ? "block" : "none";
       document.getElementById("fabHwBlock").style.display = isV380 ? "block" : "none";
       document.querySelector(".control-panel").style.display = isV380 ? "flex" : "none";
@@ -1762,22 +1880,50 @@
       document.getElementById("reloadLiveBtn").click();
     });
 
-    // Fullscreen wrapper (keeps FAB PTZ controls visible inside fullscreen!)
-    function toggleFullscreen() {
-      if (document.fullscreenElement || document.webkitFullscreenElement) {
-        if (document.exitFullscreen) document.exitFullscreen();
-        else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
-      } else {
-        if (singleStage.requestFullscreen) singleStage.requestFullscreen();
-        else if (singleStage.webkitRequestFullscreen) singleStage.webkitRequestFullscreen();
-        else if (singlePlayer.webkitEnterFullscreen) singlePlayer.webkitEnterFullscreen();
+    // Fullscreen wrapper (native Fullscreen API + mobile pseudo-fullscreen fallback so Quick-Dock & PTZ always appear!)
+    function isStageFullscreen() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement || singleStage.classList.contains("pseudo-fs"));
+    }
+
+    function exitAllFullscreen() {
+      singleStage.classList.remove("pseudo-fs");
+      if (document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
+      fabPanel.classList.remove("open");
+      fabTrigger.classList.remove("open");
+      applyZoomUI();
+    }
+
+    async function toggleFullscreen() {
+      if (isStageFullscreen()) {
+        exitAllFullscreen();
+        return;
       }
+      try {
+        if (singleStage.requestFullscreen) {
+          await singleStage.requestFullscreen();
+        } else if (singleStage.webkitRequestFullscreen) {
+          singleStage.webkitRequestFullscreen();
+        } else {
+          singleStage.classList.add("pseudo-fs");
+        }
+      } catch (_) {
+        singleStage.classList.add("pseudo-fs");
+      }
+      applyZoomUI();
     }
     document.getElementById("fullscreenBtn").addEventListener("click", toggleFullscreen);
-    document.getElementById("fabExitFsBtn").addEventListener("click", toggleFullscreen);
+    document.getElementById("fabExitFsBtn").addEventListener("click", (e) => { e.stopPropagation(); exitAllFullscreen(); });
+    const fabTalkTestBtn = document.getElementById("fabTalkTestBtn");
+    if (fabTalkTestBtn) {
+      fabTalkTestBtn.addEventListener("click", (e) => { e.stopPropagation(); const b = document.getElementById("talkTestBtn"); if (b) b.click(); });
+    }
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && singleStage.classList.contains("pseudo-fs")) exitAllFullscreen();
+    });
 
     document.addEventListener("fullscreenchange", () => {
-      const inFs = Boolean(document.fullscreenElement);
+      const inFs = isStageFullscreen();
       if (!inFs) {
         fabPanel.classList.remove("open");
         fabTrigger.classList.remove("open");
@@ -1895,15 +2041,25 @@
       const group = recordingsData.find((d) => d.date === selectedDate) || recordingsData[0];
       list.innerHTML = "";
       for (const clip of group.clips) {
+        const isPlaying = activeClipUrl === clip.play_url;
+        const isRec = Boolean(clip.recording);
         const row = document.createElement("div");
-        row.className = "clip-item" + (activeClipUrl === clip.play_url ? " playing" : "");
+        row.className = "clip-item" + (isPlaying ? " playing" : "") + (isRec ? " recording-now" : "");
 
         const info = document.createElement("div");
         info.className = "clip-info";
         info.addEventListener("click", () => playClip(clip));
+        const badgeHtml = isRec
+          ? '<span class="rec-tag"><span class="dot pulse"></span> Merekam</span>'
+          : (isPlaying
+              ? '<span class="play-tag">Diputar</span>'
+              : '<span class="saved-tag">Tersimpan</span>');
+        const subText = isRec
+          ? `Sedang direkam · ${clip.size_mb.toFixed(2)} MB`
+          : `Selesai · ${clip.size_mb.toFixed(2)} MB · MP4`;
         info.innerHTML = `
-          <div class="clip-time">${clip.time_label}${clip.recording ? '<span class="rec-tag">Merekam</span>' : ''}</div>
-          <div class="clip-meta">${clip.size_mb.toFixed(1)} MB · MP4</div>
+          <div class="clip-time">${clip.time_label}${badgeHtml}</div>
+          <div class="clip-meta">${subText}</div>
         `;
 
         const acts = document.createElement("div");
@@ -1911,7 +2067,7 @@
         const playBtn = document.createElement("button");
         playBtn.type = "button";
         playBtn.className = "clip-btn";
-        playBtn.textContent = activeClipUrl === clip.play_url ? "Diputar" : "Putar";
+        playBtn.textContent = isPlaying ? "Diputar" : "Putar";
         playBtn.addEventListener("click", () => playClip(clip));
 
         const dl = document.createElement("a");
@@ -1942,6 +2098,130 @@
     }
     cType.addEventListener("change", toggleCamTypeFields);
 
+    function renderModalDiscoveredList(scanning = false) {
+      const list = document.getElementById("modalScanList");
+      const hint = document.getElementById("modalScanHint");
+      if (!list) return;
+      if (scanning) {
+        hint.textContent = "Memindai perangkat kamera di jaringan LAN...";
+        list.innerHTML = '<div style="font-size:0.74rem;color:var(--muted);padding:4px 0">⏳ Sedang memindai jaringan...</div>';
+        return;
+      }
+      const disc = getDiscovered();
+      if (!disc.length) {
+        hint.textContent = "Tidak ada kamera baru yang belum terdaftar. Anda bisa Scan Ulang atau isi manual di bawah.";
+        list.innerHTML = "";
+        return;
+      }
+      hint.textContent = `Ditemukan ${disc.length} kamera baru — langsung klik Tambah & Tampilkan!`;
+      list.innerHTML = "";
+      for (const d of disc) {
+        const card = document.createElement("div");
+        card.className = "scan-dev-card";
+        const isV380 = d.type === "v380";
+        const defaultName = `Kamera ${d.ip.split(".").pop()}`;
+        card.innerHTML = `
+          <div class="scan-dev-top">
+            <div>
+              <div style="font-size:0.78rem;font-weight:700;color:var(--text)">${defaultName} <span style="font-size:0.66rem;padding:2px 6px;border-radius:999px;background:var(--play-soft);color:#7dd3fc">${d.type.toUpperCase()}</span></div>
+              <div style="font-family:var(--font-mono);font-size:0.7rem;color:var(--muted)">${d.ip}:${d.port}${d.device_id ? ` · ID ${d.device_id}` : ""}${d.mac ? ` · ${d.mac}` : ""}</div>
+            </div>
+            <button type="button" class="btn" data-fill-dev="1" style="padding:4px 8px;font-size:0.7rem">Isi Form</button>
+          </div>
+          <div class="scan-dev-inline">
+            ${isV380
+              ? `<input type="text" data-q-id="1" value="${d.device_id || ""}" placeholder="ID Perangkat (angka)">
+                 <input type="password" data-q-pass="1" placeholder="Password Kamera">`
+              : `<input type="text" data-q-rtsp="1" value="rtsp://admin:password@${d.ip}:${d.port || 554}/stream1" placeholder="URL RTSP">`}
+            <button type="button" class="btn-primary" data-quick-add="1" style="padding:5px 10px;font-size:0.73rem;white-space:nowrap">+ Tambah &amp; Tampilkan</button>
+          </div>
+        `;
+        card.querySelector("[data-fill-dev]").addEventListener("click", () => {
+          cType.value = d.type || "v380";
+          document.getElementById("cName").value = defaultName;
+          document.getElementById("cIp").value = d.ip || "";
+          document.getElementById("cDevId").value = d.device_id || "";
+          document.getElementById("cUser").value = d.device_id || "admin";
+          document.getElementById("cRtsp").value = !isV380 ? `rtsp://admin:password@${d.ip}:${d.port || 554}/stream1` : "";
+          toggleCamTypeFields();
+          showToast(`Data ${d.ip} diisikan ke form`);
+        });
+        card.querySelector("[data-quick-add]").addEventListener("click", async (ev) => {
+          const btn = ev.currentTarget;
+          const err = document.getElementById("camErrBox");
+          err.style.display = "none";
+          const payload = {
+            name: defaultName,
+            type: d.type || "v380",
+            ip: d.ip,
+            port: d.port || (isV380 ? 8800 : 554),
+            enabled: true,
+            record_24x7: true,
+            admin_pin: document.getElementById("cPin").value,
+          };
+          if (isV380) {
+            const devId = (card.querySelector("[data-q-id]").value || "").trim();
+            const pw = card.querySelector("[data-q-pass]").value || "";
+            if (!devId) {
+              err.textContent = "Masukkan ID Perangkat (angka di stiker kamera V380) sebelum menambahkan.";
+              err.style.display = "block";
+              card.querySelector("[data-q-id]").focus();
+              return;
+            }
+            payload.device_id = devId;
+            payload.username = devId;
+            payload.password = pw;
+          } else {
+            payload.rtsp_url = (card.querySelector("[data-q-rtsp]").value || "").trim();
+          }
+          btn.disabled = true;
+          btn.textContent = "Menghubungkan…";
+          try {
+            const resp = await fetch("/api/cameras", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify(payload),
+            });
+            const data = await resp.json().catch(() => ({}));
+            if (!resp.ok || !data.ok) {
+              err.textContent = data.error || data.message || "Gagal menambahkan kamera";
+              err.style.display = "block";
+              btn.disabled = false;
+              btn.textContent = "+ Tambah & Tampilkan";
+              return;
+            }
+            closeCamModal();
+            showToast(`✅ ${data.message || "Kamera ditambahkan & langsung tampil!"}`);
+            if (data.camera && layoutSize === 1) selectedCamId = data.camera.id;
+            await refreshStatus(true);
+          } catch (_) {
+            err.textContent = "Gagal menghubungi server";
+            err.style.display = "block";
+            btn.disabled = false;
+            btn.textContent = "+ Tambah & Tampilkan";
+          }
+        });
+        list.appendChild(card);
+      }
+    }
+
+    async function runModalScan() {
+      renderModalDiscoveredList(true);
+      try {
+        const resp = await fetch("/api/discover", { method: "POST" });
+        const d = await resp.json().catch(() => ({}));
+        if (appStatus && Array.isArray(d.discovered)) {
+          appStatus.discovered = d.discovered;
+          renderDiscoveredBanner();
+          if (layoutSize > 1) renderWallGrid();
+        }
+      } catch (_) {}
+      renderModalDiscoveredList(false);
+    }
+
+    const modalScanBtn = document.getElementById("modalScanBtn");
+    if (modalScanBtn) modalScanBtn.addEventListener("click", runModalScan);
+
     function openCamModal(existingCam = null, prefillDiscovered = null) {
       const err = document.getElementById("camErrBox");
       err.style.display = "none";
@@ -1952,6 +2232,11 @@
       document.getElementById("camPinField").style.display = (appStatus && appStatus.has_admin_pin) ? "flex" : "none";
       document.getElementById("cPin").value = "";
       document.getElementById("oNewPass").value = "";
+
+      const scanBox = document.getElementById("modalScanBox");
+      const scanDiv = document.getElementById("modalScanDivider");
+      if (scanBox) scanBox.style.display = isEdit ? "none" : "flex";
+      if (scanDiv) scanDiv.style.display = isEdit ? "none" : "flex";
 
       if (isEdit) {
         cType.value = existingCam.type || "v380";
@@ -1975,6 +2260,7 @@
         document.getElementById("cRtsp").value = prefillDiscovered.type === "rtsp" ? `rtsp://admin:password@${prefillDiscovered.ip}:554/stream1` : "";
         document.getElementById("cEnabled").checked = true;
         document.getElementById("cRecord").checked = true;
+        renderModalDiscoveredList(false);
       } else {
         cType.value = "v380";
         document.getElementById("cName").value = "";
@@ -1985,6 +2271,7 @@
         document.getElementById("cRtsp").value = "";
         document.getElementById("cEnabled").checked = true;
         document.getElementById("cRecord").checked = true;
+        runModalScan();
       }
       toggleCamTypeFields();
       camModal.classList.add("open");
