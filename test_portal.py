@@ -231,6 +231,27 @@ class TestRumahCamVMS(unittest.TestCase):
                 srv.shutdown()
                 srv.server_close()
 
+    def test_clip_alert_anti_spam_guard(self):
+        # Micro-clip (<1 MB) due to brief camera WiFi drop is suppressed
+        ok, reason = server.should_send_clip_alert(220_000, now_ts=1000.0, last_alert_ts=0.0)
+        self.assertFalse(ok)
+        self.assertEqual(reason, "micro_clip")
+
+        # Normal clip (>=1 MB) with no prior alert is allowed
+        ok, reason = server.should_send_clip_alert(2_500_000, now_ts=1000.0, last_alert_ts=0.0)
+        self.assertTrue(ok)
+        self.assertEqual(reason, "ok")
+
+        # Normal clip within 60s cooldown is suppressed
+        ok, reason = server.should_send_clip_alert(2_500_000, now_ts=1040.0, last_alert_ts=1000.0)
+        self.assertFalse(ok)
+        self.assertEqual(reason, "cooldown")
+
+        # Normal clip after cooldown (>=60s) is allowed
+        ok, reason = server.should_send_clip_alert(2_500_000, now_ts=1065.0, last_alert_ts=1000.0)
+        self.assertTrue(ok)
+        self.assertEqual(reason, "ok")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

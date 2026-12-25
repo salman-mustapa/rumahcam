@@ -879,9 +879,31 @@ def format_clip_telegram_alert(clip_path: Path, date_str: str, inv: dict[str, An
     return "\n".join(lines)
 
 
+CLIP_ALERT_MIN_BYTES = max(16384, int(os.environ.get("CLIP_ALERT_MIN_BYTES", str(1024 * 1024))))
+CLIP_ALERT_COOLDOWN_SEC = max(15, int(os.environ.get("CLIP_ALERT_COOLDOWN_SEC", "60")))
+MICRO_CLIP_WARN_COOLDOWN_SEC = max(60, int(os.environ.get("MICRO_CLIP_WARN_COOLDOWN_SEC", "600")))
+
+
+def should_send_clip_alert(
+    size_bytes: int,
+    now_ts: float,
+    last_alert_ts: float,
+    min_bytes: int = CLIP_ALERT_MIN_BYTES,
+    cooldown_sec: int = CLIP_ALERT_COOLDOWN_SEC,
+) -> Tuple[bool, str]:
+    """Filter out micro-clips from WiFi drops and enforce per-camera Telegram cooldown."""
+    if size_bytes < min_bytes:
+        return False, "micro_clip"
+    if last_alert_ts > 0.0 and (now_ts - last_alert_ts) < cooldown_sec:
+        return False, "cooldown"
+    return True, "ok"
+
+
 def clip_finalizer_loop() -> None:
     state_file = CONFIG_DIR / "processed_clips.json"
     processed: set[str] = set()
+    last_cam_alert_ts: dict[str, float] = {}
+    last_micro_warn_ts: dict[str, float] = {}
     if state_file.is_file():
         try:
             data = json.loads(state_file.read_text(encoding="utf-8"))
@@ -913,6 +935,7 @@ def clip_finalizer_loop() -> None:
                         if f.is_file() and CLIP_RE.fullmatch(f.name):
                             cam_files.append((d.name, f))
                 newest_path = cam_files[-1][1] if cam_files else None
+                micro_skipped = 0
                 for date_str, f in cam_files:
                     rel_key = f"{cid}/{date_str}/{f.name}"
                     legacy_key = f"{date_str}/{f.name}"
@@ -935,10 +958,42 @@ def clip_finalizer_loop() -> None:
                     save_processed()
 
                     if is_new_since_boot and store["settings"].get("telegram_notify", True) and TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID:
-                        inv = list_recordings(RECORDINGS_DIR)
-                        msg = format_clip_telegram_alert(f, date_str, inv, cam_names.get(cid, cid))
-                        sent, info = send_telegram_message(msg)
-                        log(f"Telegram clip alert ({rel_key}): {info if sent else 'ERR ' + info}")
+                        allow_alert, skip_reason = should_send_clip_alert(
+                            st.st_size,
+                            time.time(),
+                            last_cam_alert_ts.get(cid, 0.0),
+                        )
+                        if allow_alert:
+                            inv = list_recordings(RECORDINGS_DIR)
+                            msg = format_clip_telegram_alert(f, date_str, inv, cam_names.get(cid, cid))
+                            sent, info = send_telegram_message(msg)
+                            if sent:
+                                last_cam_alert_ts[cid] = time.time()
+                            log(f"Telegram clip alert ({rel_key}): {info if sent else 'ERR ' + info}")
+                        else:
+                            if skip_reason == "micro_clip":
+                                micro_skipped += 1
+                            log(f"Telegram clip alert skipped ({rel_key}, reason={skip_reason}, size={st.st_size}B)")
+
+                # Send at most 1 concise instability warning every 10 minutes if >= 3 micro-clips occurred
+                if (
+                    micro_skipped >= 3
+                    and store["settings"].get("telegram_notify", True)
+                    and TELEGRAM_BOT_TOKEN
+                    and TELEGRAM_CHAT_ID
+                    and (time.time() - last_micro_warn_ts.get(cid, 0.0)) >= MICRO_CLIP_WARN_COOLDOWN_SEC
+                ):
+                    cname = cam_names.get(cid, cid)
+                    warn_msg = (
+                        f"⚠️ <b>RumahCam — Koneksi Kamera Sempat Fluktuatif</b>\n"
+                        f"Kamera: <b>{cname}</b>\n"
+                        f"Terdeteksi <b>{micro_skipped} klip pendek (&lt;1 MB)</b> akibat stream sempat putus-nyambung.\n"
+                        f"Notifikasi klip mikro diredam otomatis agar Telegram tidak spam. Rekaman tetap berjalan."
+                    )
+                    sent, info = send_telegram_message(warn_msg)
+                    if sent:
+                        last_micro_warn_ts[cid] = time.time()
+                    log(f"Telegram instability summary ({cid}, micro={micro_skipped}): {info if sent else 'ERR ' + info}")
         except Exception as exc:
             log(f"Clip finalizer error: {exc}")
         _stop_event.wait(15.0)
